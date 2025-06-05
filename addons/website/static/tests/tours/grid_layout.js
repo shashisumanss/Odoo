@@ -4,6 +4,7 @@ import {
     clickOnSnippet,
     insertSnippet,
     registerWebsitePreviewTour,
+    unfoldOptionsGroup,
 } from "@website/js/tours/tour_utils";
 
 const snippet = {
@@ -41,6 +42,7 @@ registerWebsitePreviewTour(
                 '.o_select_media_dialog .o_button_area[aria-label="s_banner_default_image.jpg"]',
             run: "click",
         },
+        ...unfoldOptionsGroup("Text - Image"),
         {
             content: "Add new image column",
             trigger: "[data-action-id='addGridElement'][data-action-param='image']",
