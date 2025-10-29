@@ -1,0 +1,17 @@
+<templates>
+    <t t-name="mass_mailing.dynamicRecordOption">
+        <BuilderRow label="getModelDisplayName()">
+            <BuilderMany2One
+                id="'select_record_opt'"
+                action="'selectRecordAction'"
+                model="getElementDataModel()"
+                preview="false"
+                allowUnselect="false"
+                actionParam="{
+                    model: getElementDataModel(),
+                    fragmentTemplate: getElementFragmentTemplate(),
+                    }"
+                />
+        </BuilderRow>
+    </t>
+</templates>
