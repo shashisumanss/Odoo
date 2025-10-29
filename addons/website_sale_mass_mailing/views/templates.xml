@@ -20,4 +20,21 @@
         </div>
     </template>
 
+    <template id="s_dynamic_product_columns_fragment" inherit_id="mass_mailing_sale.s_dynamic_product_columns_fragment">
+        <xpath expr="//a[@target='_blank']" position="attributes">
+            <attribute name="t-attf-href">{{record.website_absolute_url or "#"}}</attribute>
+        </xpath>
+    </template>
+
+    <template id="s_dynamic_product_card_fragment" inherit_id="mass_mailing_sale.s_dynamic_product_card_fragment">
+        <xpath expr="//a[@target='_blank']" position="attributes">
+            <attribute name="t-attf-href">{{record.website_absolute_url or "#"}}</attribute>
+        </xpath>
+    </template>
+
+    <template id="s_dynamic_product_aside_fragment" inherit_id="mass_mailing_sale.s_dynamic_product_aside_fragment">
+        <xpath expr="//a[@target='_blank']" position="attributes">
+            <attribute name="t-attf-href">{{record.website_absolute_url or "#"}}</attribute>
+        </xpath>
+    </template>
 </odoo>
