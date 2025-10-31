@@ -1,0 +1,177 @@
+<odoo>
+    <template id="s_event_columns" name="Events (Mailing)">
+        <section class="s_mail_block_event o_mail_snippet_general">
+            <div class="container">
+                <div class="row align-items-stretch">
+                    <t t-foreach="[1,2]" t-as="key">
+                        <div class="col-md-6 col-12 pt32 pb32 s_dynamic_record"
+                            data-model="event.event" data-model-display-name="Event" data-fragment-template="website_mass_mailing_event.s_dynamic_event_columns_fragment"
+                            style="padding-left: 16px !important; padding-right: 16px !important;">
+                            <div class="card rounded h-100" style="border-radius: 5px !important; border-color: rgb(233, 236, 239) !important;">
+                                <img class="img img-fluid o_editable_media rounded mx-auto" alt="Example Image" style="object-fit: cover; width: 100%;
+                                    --box-border-bottom-left-radius: 0px; --box-border-bottom-right-radius: 0px; --box-border-top-right-radius: 0px; --box-border-top-left-radius: 0px;"
+                                    t-attf-src="/web/image/mass_mailing.s_event_default_image_{{key}}"
+                                    t-attf-data-original-src="/web/image/mass_mailing.s_event_default_image_{{key}}"/>
+                                <div class="card-body ">
+                                    <h3 class="card-title">
+                                        <strong>Pick an event to promote it.</strong>
+                                    </h3>
+                                    <p><font style="color: rgb(99,99,99);">Click on this block and select your events in the right-hand menu.</font></p>
+                                    <p><font style="color: rgb(99,99,99);">Details will appear here</font></p>
+                                    <a href="#" target="_blank" class="btn btn-primary">Register Now</a>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <template id="s_event_card" name="Event (Mailing)">
+        <section class="s_text_image o_mail_snippet_general pt24 pb24">
+            <div class="container s_dynamic_record s_text_block o_cc" data-model="event.event" data-model-display-name="Event" data-fragment-template="website_mass_mailing_event.s_dynamic_event_card_fragment">
+                <div>
+                    <div class="o_not_editable">
+                        <img class="img img-fluid o_editable_media rounded mx-auto" style="width: 100%;
+                            --box-border-bottom-left-radius: 0px; --box-border-bottom-right-radius: 0px; --box-border-top-right-radius: 0px; --box-border-top-left-radius: 0px;"
+                            src="/web/image/mass_mailing.s_event_default_image_2" alt="Example Image"
+                            data-original-src="/web/image/mass_mailing.s_event_default_image_2"/>
+                    </div>
+                    <div class="text-center pt8">
+                        <h3><strong>Pick an event to promote it!</strong></h3>
+                        <p><font style="color: rgb(99,99,99);">Click on this block and select your events in the right-hand menu.</font></p>
+                        <p><font style="color: rgb(99,99,99);">Details will appear here</font></p>
+                        <a href="#" target="_blank" class="btn btn-primary">Register Now</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <template id="s_event_aside" name="Event (Mailing)">
+        <section class="s_text_image o_mail_snippet_general pt24 pb24">
+            <div class="container s_dynamic_record s_text_block o_cc" data-model="event.event" data-model-display-name="Event" data-fragment-template="website_mass_mailing_event.s_dynamic_event_aside_fragment">
+                <div class="row align-items-center">
+                    <div class="o_not_editable col-md-6 col-12">
+                        <img class="img img-fluid o_editable_media rounded mx-auto" data-name="Example Image" style="object-fit: cover; width: 100%;
+                            --box-border-bottom-left-radius: 0px; --box-border-bottom-right-radius: 0px; --box-border-top-right-radius: 0px; --box-border-top-left-radius: 0px;"
+                            src="/web/image/mass_mailing.s_event_default_image_1"
+                            data-original-src="/web/image/mass_mailing.s_event_default_image_1"/>
+                    </div>
+                    <div class="col-md-6 col-12">
+                        <h3><strong>Pick an event to promote it!</strong></h3>
+                        <p><font style="color: rgb(99,99,99);">Click on this block and select your events in the right-hand menu.</font></p>
+                        <p><font style="color: rgb(99,99,99);">Details will appear here</font></p>
+                        <a href="#" target="_blank" class="btn btn-primary">Register Now</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </template>
+
+    <template id="website_mass_mailing_event.s_dynamic_event_columns_fragment">
+        <div class="card rounded h-100" style="border-radius: 5px !important; border-color: rgb(233, 236, 239) !important;">
+            <div class="o_not_editable">
+                <img class="img img-fluid o_editable_media rounded mx-auto" t-attf-data-name="{{record.display_name}} Image"
+                    t-att-src="record._get_cover_url()" t-attf-alt="{{record.name}} Image"
+                    t-att-data-original-src="record._get_cover_url()"
+                    style="object-fit: cover; width: 100%;
+                    --box-border-bottom-left-radius: 0px; --box-border-bottom-right-radius: 0px; --box-border-top-right-radius: 0px; --box-border-top-left-radius: 0px;"/>
+            </div>
+            <div class="card-body">
+                <h3 class="card-title">
+                    <strong t-out="record.display_name"/>
+                </h3>
+                <p>
+                    <font style="color: rgb(99,99,99);" t-out="record.subtitle or 'Add a description...'"/>
+                </p>
+                <p>
+                    <strong>
+                        <span t-out="record.date_begin" t-options="{'widget': 'datetime', 'date_only': 'true', 'format': 'long', 'tz_name': record.date_tz}"/> at
+                        <span t-out="record.date_begin" t-options="{'widget': 'datetime', 'time_only': 'true', 'format': 'short', 'tz_name': record.date_tz}"/>
+                    </strong>
+                </p>
+                <p t-if="record.address_id">
+                    <span class="h6-fs">
+                        <t t-call="website_mass_mailing_event.event_address_template" address="record.address_id"/>
+                    </span>
+                </p>
+                <a t-attf-href="{{record.event_share_url}}/register" target="_blank" class="btn btn-primary">Register Now</a>
+            </div>
+        </div>
+    </template>
+
+    <template id="website_mass_mailing_event.s_dynamic_event_card_fragment">
+        <div>
+            <div class="o_not_editable">
+                <img class="img img-fluid o_editable_media rounded mx-auto" style="width: 100%;
+                    --box-border-bottom-left-radius: 0px; --box-border-bottom-right-radius: 0px; --box-border-top-right-radius: 0px; --box-border-top-left-radius: 0px;"
+                    t-attf-data-name="{{record.display_name}} Image"
+                    t-att-src="record._get_cover_url()" t-attf-alt="{{record.name}} Image"
+                    t-att-data-original-src="record._get_cover_url()"/>
+            </div>
+            <div class="text-center pt8">
+                <h3><strong t-out="record.display_name"/></h3>
+                <p>
+                    <font style="color: rgb(99,99,99);" t-out="record.subtitle or 'Add a description...'"/>
+                </p>
+                <p>
+                    <strong>
+                        <span t-out="record.date_begin" t-options="{'widget': 'datetime', 'date_only': 'true', 'format': 'long', 'tz_name': record.date_tz}"/> at
+                        <span t-out="record.date_begin" t-options="{'widget': 'datetime', 'time_only': 'true', 'format': 'short', 'tz_name': record.date_tz}"/>
+                    </strong>
+                </p>
+                <p t-if="record.address_id">
+                    <span class="h6-fs">
+                        <t t-call="website_mass_mailing_event.event_address_template" address="record.address_id"/>
+                    </span>
+                </p>
+                <a t-attf-href="{{record.event_share_url}}/register" target="_blank" class="btn btn-primary">Register Now</a>
+            </div>
+        </div>
+    </template>
+
+    <template id="website_mass_mailing_event.s_dynamic_event_aside_fragment">
+        <div class="row align-items-center">
+            <div class="o_not_editable col-md-6 col-12">
+                <img class="img img-fluid o_editable_media rounded mx-auto" style="object-fit: cover; width: 100%;
+                    --box-border-bottom-left-radius: 0px; --box-border-bottom-right-radius: 0px; --box-border-top-right-radius: 0px; --box-border-top-left-radius: 0px;"
+                    t-att-src="record._get_cover_url()" t-attf-alt="{{record.name}} Image"
+                    t-att-data-original-src="record._get_cover_url()"/>
+            </div>
+            <div class="col-md-6 col-12">
+                <h3><strong t-out="record.display_name"/></h3>
+                <p>
+                    <font style="color: rgb(99,99,99);" t-out="record.subtitle or 'Add a description...'"/>
+                </p>
+                <p>
+                    <strong>
+                        <span t-out="record.date_begin" t-options="{'widget': 'datetime', 'date_only': 'true', 'format': 'long', 'tz_name': record.date_tz}"/> at
+                        <span t-out="record.date_begin" t-options="{'widget': 'datetime', 'time_only': 'true', 'format': 'short', 'tz_name': record.date_tz}"/>
+                    </strong>
+                </p>
+                <p t-if="record.address_id">
+                    <span class="h6-fs">
+                        <t t-call="website_mass_mailing_event.event_address_template" address="record.address_id"/>
+                    </span>
+                </p>
+                <a t-attf-href="{{record.event_share_url}}/register" target="_blank" class="btn btn-primary">Register Now</a>
+            </div>
+        </div>
+    </template>
+
+    <template id="website_mass_mailing_event.event_address_template">
+        <t t-set="has_city" t-value="address.city"/>
+        <t t-set="has_state" t-value="address.state_id and address.country_id.state_required"/>
+        &amp;nbsp;
+        <i class="fa fa-map-marker"/>
+        <t t-if="has_city">
+            <t t-out="address.city"/><t t-if="address.country_id">,</t>
+        </t>
+        <t t-if="has_state">
+            <t t-out="address.state_id.code"/>,
+        </t>
+        <t t-out="address.country_id.name"/>
+    </template>
+</odoo>
