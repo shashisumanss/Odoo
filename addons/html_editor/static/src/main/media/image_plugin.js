@@ -211,9 +211,9 @@ export class ImagePlugin extends Plugin {
         ],
 
         /** Handlers */
-        selectionchange_handlers: this.updateImageParams.bind(this),
-        post_undo_handlers: this.updateImageParams.bind(this),
-        post_redo_handlers: this.updateImageParams.bind(this),
+        selectionchange_listeners: this.updateImageParams.bind(this),
+        post_undo_listeners: this.updateImageParams.bind(this),
+        post_redo_listeners: this.updateImageParams.bind(this),
         on_media_dialog_saved_handlers: async (elements) => {
             for (const element of elements) {
                 if (element && element.tagName === "IMG") {
@@ -365,7 +365,7 @@ export class ImagePlugin extends Plugin {
                 icon: "fa-image",
                 run: () => {
                     this.dispatchTo(
-                        "before_paste_handlers",
+                        "before_paste_listeners",
                         this.dependencies.selection.getEditableSelection()
                     );
                     const img = this.document.createElement("IMG");

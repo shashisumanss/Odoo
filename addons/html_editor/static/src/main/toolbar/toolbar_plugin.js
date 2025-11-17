@@ -161,10 +161,10 @@ export class ToolbarPlugin extends Plugin {
     static shared = ["getToolbarInfo", "getIsToolbarOpen"];
     /** @type {import("plugins").EditorResources} */
     resources = {
-        selectionchange_handlers: this.handleSelectionChange.bind(this),
-        selection_leave_handlers: () => this.closeToolbar(),
+        selectionchange_listeners: this.handleSelectionChange.bind(this),
+        selection_leave_listeners: () => this.closeToolbar(),
         selection_enter_handlers: () => this.updateToolbar(),
-        step_added_handlers: () => this.updateToolbar(),
+        step_added_listeners: () => this.updateToolbar(),
         user_commands: {
             id: "expandToolbar",
             run: () => {

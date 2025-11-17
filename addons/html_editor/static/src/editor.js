@@ -48,20 +48,21 @@ import { isMobileOS } from "@web/core/browser/feature_detection";
  * @property { import("./editor").EditorConfig } config
  * @property { import("services").ServiceFactories } services
  * @property { Editor['getResource'] } getResource
+ * @property { Editor['trigger'] } trigger
  * @property { Editor['dispatchTo'] } dispatchTo
  * @property { Editor['delegateTo'] } delegateTo
  * @property { Editor['processThrough'] } processThrough
  */
 
 /**
- * @typedef {((arg: {root: EditorContext["editable"]}) => void)[]} clean_for_save_handlers
- * @typedef {(() => void)[]} start_edition_handlers
+ * @typedef {((arg: {root: EditorContext["editable"]}) => void)[]} clean_for_save_listeners
+ * @typedef {(() => void)[]} start_edition_listeners
  */
 
 /**
  * Clean up DOM before taking into account for next history step remaining in
  * edit mode
- * @typedef {((root: EditorContext["editable"] | HTMLElement, stepState: "original"|"undo"|"redo"|"restore") => void)[]} normalize_handlers
+ * @typedef {((root: EditorContext["editable"] | HTMLElement, stepState: "original"|"undo"|"redo"|"restore") => void)[]} normalize_listeners
  */
 
 /**
@@ -204,8 +205,8 @@ export class Editor {
         for (const plugin of this.plugins) {
             plugin.setup();
         }
-        this.resources["normalize_handlers"].forEach((cb) => cb(this.editable));
-        this.resources["start_edition_handlers"].forEach((cb) => cb());
+        this.trigger("normalize_listeners", this.editable);
+        this.trigger("start_edition_listeners");
     }
 
     getDependencies(dependencies) {
@@ -268,6 +269,7 @@ export class Editor {
             config: this.config,
             services: this.services,
             getResource: this.getResource.bind(this),
+            trigger: this.trigger.bind(this),
             dispatchTo: this.dispatchTo.bind(this),
             delegateTo: this.delegateTo.bind(this),
             processThrough: this.processThrough.bind(this),
@@ -290,21 +292,45 @@ export class Editor {
      * This function is meant to enhance code readability by clearly expressing
      * its intent.
      *
-     * This function can be thought as an event dispatcher, calling the handlers
-     * with `args` as the payload.
+     * This function can be thought as an event dispatcher, calling the
+     * listeners with `args` as the payload.
      *
      * Example:
      * ```js
-     * this.dispatchTo("my_event_handlers", arg1, arg2);
+     * this.trigger("my_event_listeners", arg1, arg2);
      * ```
      *
      * @template {GlobalResourcesId} R
      * @param {R} resourceId
-     * @param {Parameters<GlobalResources[R][0]>} args The arguments to pass to the handlers.
+     * @param {Parameters<GlobalResources[R][0]>} args The arguments to pass to the listeners.
      */
-    dispatchTo(resourceId, ...args) {
+    trigger(resourceId, ...args) {
         this.getResource(resourceId).forEach((handler) => handler(...args));
     }
+
+    /**
+     * Execute the functions registered under resourceId with the given
+     * arguments.
+     *
+     * This function is meant to enhance code readability by clearly expressing
+     * its intent.
+     *
+     * Examples:
+     * ```js
+     * const values = this.dispatchTo("my_event_handlers", arg1, arg2);
+     * const asyncValues = this.dispatchTo("my_async_event_handlers", arg1, arg2);
+     * await Promise.all(asyncValues.filter(isPromise));
+     * ```
+     *
+     * @template {GlobalResourcesId} R
+     * @param {R} resourceId
+     * @param {Parameters<GlobalResources[R][0]>} args The arguments to pass to the listeners.
+     * @returns {Array<any>}
+     */
+    dispatchTo(resourceId, ...args) {
+        return this.getResource(resourceId).map((handler) => handler(...args));
+    }
+
     /**
      * Execute a series of functions until one of them returns a truthy value.
      *
@@ -368,7 +394,7 @@ export class Editor {
 
     getElContent() {
         const el = this.editable.cloneNode(true);
-        this.resources["clean_for_save_handlers"].forEach((cb) => cb({ root: el }));
+        this.trigger("clean_for_save_listeners", { root: el });
         return el;
     }
 
