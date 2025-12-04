@@ -749,8 +749,8 @@ export class HistoryPlugin extends Plugin {
      */
     filterAndAdjustHistoryMutationRecords(records) {
         this.trigger("before_filter_mutation_record_listeners", records);
-        const savableRecordPredicates = this.getResource("savable_mutation_record_predicates");
-        const isRecordSavable = (record) => savableRecordPredicates.every((p) => p(record));
+        const isRecordSavable = (record) =>
+            this.checkPredicates("savable_mutation_record_predicates", record) ?? true;
         const result = [];
         for (const record of records) {
             if (!this.isObservedNode(record.target)) {
