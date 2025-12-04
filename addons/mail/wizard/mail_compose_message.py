@@ -229,10 +229,7 @@ class MailComposeMessage(models.TransientModel):
                     composer.composition_mode == 'comment' and
                     not composer.composition_batch):
                     res_ids = composer._evaluate_res_ids()
-                    if composer.model_is_thread:
-                        subject = self.env[composer.model].browse(res_ids)._message_compute_subject()
-                    else:
-                        subject = self.env[composer.model].browse(res_ids).display_name
+                    subject = self.env[composer.model].browse(res_ids)._message_get_suggested_subject_batch()[res_ids[0]]
                 composer.subject = subject
 
     @api.depends('composition_mode', 'model', 'res_domain', 'res_ids',
@@ -813,7 +810,8 @@ class MailComposeMessage(models.TransientModel):
                     raise UserError(_("No recipient found."))
                 messages += message
             else:
-                messages += ActiveModel.browse(res_id).message_post(**post_values)
+                thread = ActiveModel.browse(res_id)
+                messages += thread.message_post(**post_values)
         return messages
 
     def _action_send_mail_mass_mail(self, res_ids, auto_commit=False):
@@ -890,7 +888,9 @@ class MailComposeMessage(models.TransientModel):
             'view_id': self.env.ref('mail.mail_compose_message_view_form_template_save').id,
             'name': _('Create a Mail Template'),
             'res_model': 'mail.compose.message',
-            'context': {'dialog_size': 'medium'},
+            'context': {
+                'dialog_size': 'medium',
+            },
             'target': 'new',
             'res_id': self.id,
         }
@@ -1579,7 +1579,12 @@ class MailComposeMessage(models.TransientModel):
         ) or []
 
     def _set_value_from_template(self, template_fname, composer_fname=False):
-        """ Set composer value from its template counterpart. In monorecord
+        composer_fname = composer_fname or template_fname
+        self[composer_fname] = self._get_value_from_template(template_fname, composer_fname=composer_fname)
+        return self[composer_fname]
+
+    def _get_value_from_template(self, template_fname, composer_fname=False):
+        """ Get composer value from its template counterpart. In monorecord
         comment mode, we get directly the rendered value, giving the real
         value to the user. Otherwise we get the raw (unrendered) value from
         template, as it will be rendered at send time (for mass mail, whatever
@@ -1604,7 +1609,7 @@ class MailComposeMessage(models.TransientModel):
             if self.composition_mode == 'comment' and not self.composition_batch:
                 res_ids = self._evaluate_res_ids()
                 rendering_res_ids = res_ids or [0]
-                self[composer_fname] = self.template_id._generate_template(
+                return self.template_id._generate_template(
                     rendering_res_ids,
                     {template_fname},
                     # monorecord comment -> ok to use suggested recipients
@@ -1613,5 +1618,5 @@ class MailComposeMessage(models.TransientModel):
                     ),
                 )[rendering_res_ids[0]][template_fname]
             else:
-                self[composer_fname] = self.template_id[template_fname]
+                return self.template_id[template_fname]
         return self[composer_fname]

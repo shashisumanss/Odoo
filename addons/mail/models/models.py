@@ -610,6 +610,28 @@ class Base(models.AbstractModel):
             suggested_recipients[record.id] = recipients
         return suggested_recipients
 
+    def _message_get_suggested_subject_batch(self, reply_message=None):
+        is_mail_thread = isinstance(self, self.env.registry['mail.thread'])
+
+        suggested = {record.id: record._message_compute_subject() if is_mail_thread else record.display_name for record in self}
+
+        # find last relevant message
+        messages = self.env['mail.message']
+        if not reply_message and is_mail_thread:
+            messages = self._sort_suggested_messages(self.message_ids)
+        # fetch answer-based recipients as well as author
+        if reply_message or messages:
+            for record in self:
+                record_msg = reply_message or next(
+                    (msg for msg in messages if msg.res_id == record.id and msg.message_type in ('comment', 'email')),
+                    self.env['mail.message']
+                )
+                if not record_msg:
+                    continue
+                suggested[record.id] = record_msg.subject
+
+        return suggested
+
     def _sort_suggested_messages(self, messages):
         """ Sort messages for suggestion. Keep only discussions: incoming email
         or user comments, with subtype being 'comment' to exclude notes,

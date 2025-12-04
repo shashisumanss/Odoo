@@ -695,7 +695,7 @@ class TestAPI(ThreadRecipients):
                     self.assertDictEqual(suggestion, expected_sugg)
 
     @users("employee")
-    def test_message_get_suggested_recipients_conversation(self):
+    def test_message_get_suggested_recipients_and_subject_conversation(self):
         """ Test suggested recipients in a conversation based on discussion
         history: email_{cc/to} of previous messages, ... """
         test_cc_tuples = [
@@ -723,12 +723,14 @@ class TestAPI(ThreadRecipients):
                 'incoming_email_to': tools.mail.formataddr(test_to_tuples[0]),
                 'message_type': 'email',
                 'subtype_id': self.env.ref('mail.mt_comment').id,
+                'subject': '50 steel chairs',
             }),
             (self.user_root, {
                 'body': 'Some automated email',
                 'message_type': 'email_outgoing',
                 'partner_ids': self.user_portal.partner_id.ids,
                 'subtype_id': self.env.ref('mail.mt_comment').id,
+                'subject': 'Confirmation of reception',
             }),
             (self.user_employee, {
                 'body': 'Salesman reply by email',
@@ -736,6 +738,7 @@ class TestAPI(ThreadRecipients):
                 'incoming_email_to': tools.mail.formataddr(test_to_tuples[1]),
                 'message_type': 'email',
                 'subtype_id': self.env.ref('mail.mt_comment').id,
+                'subject': 'Order for 50 example chairs',
             }),
         ]:
             messages += test_record.with_user(user).message_post(**post_values)
@@ -762,6 +765,10 @@ class TestAPI(ThreadRecipients):
         ], strict=True):
             with self.subTest():
                 self.assertDictEqual(recipient, expected)
+        self.assertEqual(
+            '50 steel chairs',
+            test_record._message_get_suggested_subject_batch(reply_message=messages[0])[test_record.id]
+        )
 
         recipients = test_record._message_get_suggested_recipients(reply_message=messages[1], no_create=True)
         for recipient, expected in zip(recipients, [
@@ -774,6 +781,10 @@ class TestAPI(ThreadRecipients):
         ], strict=True):
             with self.subTest():
                 self.assertDictEqual(recipient, expected)
+        self.assertEqual(
+            'Confirmation of reception',
+            test_record._message_get_suggested_subject_batch(reply_message=messages[1])[test_record.id]
+        )
 
         # discussion: should be last message
         recipients = test_record._message_get_suggested_recipients(reply_discussion=True, no_create=True)
@@ -792,6 +803,10 @@ class TestAPI(ThreadRecipients):
         ], strict=True):
             with self.subTest():
                 self.assertDictEqual(recipient, expected)
+        self.assertEqual(
+            'Order for 50 example chairs',
+            test_record._message_get_suggested_subject_batch()[test_record.id]
+        )
 
         # check with partner creation
         recipients = test_record._message_get_suggested_recipients(reply_message=messages[0], no_create=False)
@@ -820,22 +835,24 @@ class TestAPI(ThreadRecipients):
                 self.assertDictEqual(recipient, expected)
 
     @users("employee")
-    def test_message_get_suggested_recipients_conversation_filter(self):
+    def test_message_get_suggested_recipients_and_subject_conversation_filter(self):
         """ Test sorting of messages when suggested is used in reply-all based
         on last message. """
         test_record = self.env['mail.test.recipients'].create({
             'email_cc': '"Test Cc" <test.cc.1@test.example.com>',
             'name': 'Test Recipients',
         })
-        for user, post_values, expected in [
+        for user, post_values, expected_recipients, expected_subject in [
             (
                 self.user_employee,
                 {
                     'body': 'Note with pings, to ignore',
                     'message_type': 'comment',
                     'subtype_id': self.env.ref('mail.mt_note').id,
+                    'subject': 'ping!',
                 },
-                []
+                [],
+                'Test Recipients',
             ), (
                 self.user_root,
                 {
@@ -844,6 +861,7 @@ class TestAPI(ThreadRecipients):
                     'body': 'Incoming (old) email',
                     'message_type': 'email',
                     'subtype_id': self.env.ref('mail.mt_comment').id,
+                    'subject': 'incoming!',
                 },
                 [{
                     'create_values': {},
@@ -851,6 +869,7 @@ class TestAPI(ThreadRecipients):
                     'name': 'Outdated',
                     'partner_id': False,
                 }],
+                'incoming!',
             ), (
                 self.user_employee,
                 {
@@ -858,6 +877,7 @@ class TestAPI(ThreadRecipients):
                     'message_type': 'comment',
                     'partner_ids': self.user_portal.partner_id.ids,
                     'subtype_id': self.env.ref('mail.mt_comment').id,
+                    'subject': 'Discussion',
                 },
                 [{
                     'create_values': {},
@@ -870,6 +890,7 @@ class TestAPI(ThreadRecipients):
                     'name': self.user_employee.name,
                     'partner_id': self.user_employee.partner_id.id,
                 }],
+                'Discussion',
             ), (
                 self.user_root,
                 {
@@ -877,6 +898,7 @@ class TestAPI(ThreadRecipients):
                     'body': 'Some marketing email',
                     'message_type': 'email_outgoing',
                     'subtype_id': self.env.ref('mail.mt_note').id,
+                    'subject': 'Your marketing email!',
                 },
                 [{
                     'create_values': {},
@@ -889,15 +911,18 @@ class TestAPI(ThreadRecipients):
                     'name': self.user_employee.name,
                     'partner_id': self.user_employee.partner_id.id,
                 }],
+                'Discussion',
             ),
         ]:
             test_record.with_user(user).message_post(**post_values)
             test_record.message_unsubscribe(partner_ids=test_record.message_partner_ids.ids)
-            suggested = test_record._message_get_suggested_recipients(reply_discussion=True, no_create=True)
+            suggested_recipients = test_record._message_get_suggested_recipients(reply_discussion=True, no_create=True)
+            suggested_subject = test_record._message_get_suggested_subject_batch()[test_record.id]
             # as we can't use sorted directly, reorder manually, hey
-            expected.sort(key=lambda item: item['partner_id'], reverse=True)
+            expected_recipients.sort(key=lambda item: item['partner_id'], reverse=True)
             with self.subTest(message=post_values['body']):
-                for sugg, expected_sugg in zip(suggested, expected, strict=True):
+                self.assertEqual(suggested_subject, expected_subject)
+                for sugg, expected_sugg in zip(suggested_recipients, expected_recipients, strict=True):
                     self.assertDictEqual(sugg, expected_sugg)
 
     @mute_logger('openerp.addons.mail.models.mail_mail')
