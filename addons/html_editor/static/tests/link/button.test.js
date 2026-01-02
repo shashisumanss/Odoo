@@ -12,10 +12,22 @@ import {
 import { animationFrame } from "@odoo/hoot-mock";
 import { setupEditor, testEditor } from "../_helpers/editor";
 import { cleanLinkArtifacts, unformat } from "../_helpers/format";
+<<<<<<< fb1390bd946fb19bf9c91c7e9a05037dd28bdd6f
 import { contains } from "../../../../web/static/tests/_framework/dom_test_helpers";
 import { getContent, setSelection } from "../_helpers/selection";
 import { insertText } from "../_helpers/user_actions";
 import { onRpc } from "@web/../tests/web_test_helpers";
+||||||| d827267057ab42df6893a92dfb72245bd1c026e3
+import { animationFrame, click, select, waitFor, waitForNone } from "@odoo/hoot-dom";
+import { getContent, simulateDoubleClickSelect } from "../_helpers/selection";
+import { insertText } from "../_helpers/user_actions";
+import { contains } from "@web/../tests/web_test_helpers";
+=======
+import { animationFrame, click, select, waitFor, waitForNone } from "@odoo/hoot-dom";
+import { getContent, simulateDoubleClickSelect } from "../_helpers/selection";
+import { deleteBackward, insertText } from "../_helpers/user_actions";
+import { contains } from "@web/../tests/web_test_helpers";
+>>>>>>> 66545b16224228dd0ce9a5068cf9c85fa87892fc
 
 describe("button style", () => {
     test("editable button should have cursor text", async () => {
@@ -404,5 +416,16 @@ describe("button edit", () => {
         expect(cleanLinkArtifacts(getContent(el))).toBe(
             '<p><a href="http://test.test/" class="invisible btn btn-primary">ab[]</a></p>'
         );
+    });
+});
+
+test.tags("firefox");
+describe("firefox", () => {
+    test("text should be inserted inside link after backspace", async () => {
+        const { el, editor } = await setupEditor('<p><a href="#">link</a>t[]est</p>');
+        deleteBackward(editor);
+        deleteBackward(editor);
+        await insertText(editor, "X");
+        expect(cleanLinkArtifacts(getContent(el))).toBe('<p><a href="#">linX[]</a>est</p>');
     });
 });
