@@ -7,8 +7,10 @@ from unittest.mock import patch
 from freezegun import freeze_time
 
 from odoo import Command
+from odoo.http._facade import HTTPRequest
 from odoo.http.router import Application, root
-from odoo.http.session import Session, SessionStore
+from odoo.http.session import Session, SessionStore, update_device_fingerprint
+from odoo.http.requestlib import Request
 from odoo.tests import tagged
 from odoo.tools import config, mute_logger, reset_cached_properties
 
@@ -48,7 +50,7 @@ class TestDevice(TestHttpBase):
     def authenticate(self, login, password):
         return super().authenticate(login, password, session_extra={'_trace_disable': False})
 
-    def hit(self, time, endpoint, headers=None, ip=None):
+    def hit(self, time, endpoint, headers=None, ip=None, allow_redirects=True):
         if ip:
             headers = headers or {}
             headers = {
@@ -60,7 +62,7 @@ class TestDevice(TestHttpBase):
             }
         with freeze_time(time), \
             patch.dict(config.options, {'proxy_mode': bool(ip)}):
-            return self.url_open(url=endpoint, headers=headers)
+            return self.url_open(url=endpoint, headers=headers, allow_redirects=allow_redirects)
 
     def info_device(self, device):
         return {
@@ -512,3 +514,65 @@ class TestDevice(TestHttpBase):
             self.assertEqual(len(sessions), 1)
             self.assertEqual(len(devices), 1)
             self.assertEqual(len(logs), 1)
+
+    # --------------------
+    # FINGERPRINT
+    # --------------------
+
+    def test_check_untrusted_device_with_fingerprint(self):
+        ICP = self.env['ir.config_parameter']
+        ICP.set_bool('base.session_check_device', True)
+
+        TRUSTED_FINGERPRINT = '123456789'
+        UA_DEVICE_1 = USER_AGENT_linux_chrome
+        UA_DEVICE_2 = USER_AGENT_linux_firefox
+
+        URL = '/test_http/greeting-user?readonly=0'
+
+        class _Request(Request):
+            """ Helper to call function with request required """
+
+            def __init__(self, ip_address, user_agent):
+                super().__init__(HTTPRequest(environ={
+                    'REMOTE_ADDR': ip_address,
+                    'HTTP_USER_AGENT': user_agent,
+                }))
+
+        session = self.authenticate(self.user_admin.login, self.user_admin.login)
+
+        res_1 = self.hit('2026-01-01 08:00:00', URL,
+            ip=TEST_IP, headers={'User-Agent': UA_DEVICE_1}, allow_redirects=False,
+        )
+        res_2 = self.hit('2026-01-01 08:00:00', URL,
+            ip=TEST_IP, headers={'User-Agent': UA_DEVICE_2}, allow_redirects=False,
+        )
+
+        self.assertEqual(len(session['_devices']), 2, 'All devices are detected')
+
+        self.assertEqual(res_1.status_code, 200, 'First device is always trusted')
+        self.assertEqual(res_2.status_code, 303, 'Second device is not trusted, re-authentication requested')
+        self.assertURLEqual(res_2.headers.get('Location'), f'/web/session/identity?redirect={URL}')
+
+        device_2 = next(device for device in session['_devices'].values() if device['user_agent'] == UA_DEVICE_2)
+        device_2['trusted'] = True
+
+        res_2 = self.hit('2026-01-01 08:00:00', URL,
+            ip=TEST_IP, headers={'User-Agent': UA_DEVICE_2}, allow_redirects=False,
+        )
+        self.assertEqual(res_2.status_code, 200, 'Second device must be trusted')
+
+        device_2['trusted'] = False  # Remove the fact that the second device is verified
+
+        # Try to validate the second device using fingerprint
+        self.assertFalse(session.get('_device_fingerprint'))
+        # The first device add a fingerprint for the session
+        request_1 = _Request(TEST_IP, UA_DEVICE_1)
+        update_device_fingerprint(session, request_1, TRUSTED_FINGERPRINT)
+        self.assertTrue(session['_device_fingerprint'])
+        # The second device has the correct fingerprint (hypothetical for testing purposes)
+        request_2 = _Request(TEST_IP, UA_DEVICE_2)
+        update_device_fingerprint(session, request_2, TRUSTED_FINGERPRINT)
+        res_2 = self.hit('2026-01-01 08:00:00', URL,
+            ip=TEST_IP, headers={'User-Agent': UA_DEVICE_2}, allow_redirects=False,
+        )
+        self.assertEqual(res_2.status_code, 200, 'Second device must be trusted')
