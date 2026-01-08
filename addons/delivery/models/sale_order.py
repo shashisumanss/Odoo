@@ -166,7 +166,7 @@ class SaleOrder(models.Model):
             phone = order.partner_shipping_id.phone
 
             # Check if the current partner has a partner of type 'delivery' with the same address.
-            existing_partner = order.env['res.partner'].search([
+            existing_partner = order.env['res.partner'].with_context(active_test=False).search([
                 ('street', '=', street),
                 ('city', '=', city),
                 ('state_id', '=', state),
@@ -188,6 +188,8 @@ class SaleOrder(models.Model):
                 'phone': phone,
             })
             order.with_context(update_delivery_shipping_partner=True).write({'partner_shipping_id': shipping_partner})
+            if (not existing_partner and order.carrier_id.delivery_type == 'in_store'):
+                shipping_partner.active = False
         return super()._action_confirm()
 
     def _prepare_delivery_line_vals(self, carrier, price_unit):
