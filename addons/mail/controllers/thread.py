@@ -23,6 +23,26 @@ class ThreadController(http.Controller):
         message_su = request.env['mail.message'].sudo().browse(message_id).exists()
         if not message_su:
             return message_su
+        if mode == "write":
+            # For discuss channels, we need to check write access on the message
+            # as the post access might be blocked due to readonly channel
+            if message_su.model == "discuss.channel" and (
+                message := request.env["mail.message"]._get_with_access(
+                    message_su.id,
+                    mode=mode,
+                    **{
+                        key: value
+                        for key, value in kwargs.items()
+                        if key
+                        in request.env[
+                            message_su.model or "mail.thread"
+                        ]._get_allowed_access_params()
+                    },
+                )
+            ):
+                return message
+            mode = "create"
+
         return request.env['mail.message']._get_with_access(
             message_su.id,
             mode=mode,
@@ -39,7 +59,7 @@ class ThreadController(http.Controller):
         behavior is to rely on _mail_post_access but it might be customized.
         See '_mail_get_operation_for_mail_message_operation'. """
         thread_su = request.env[thread_model].sudo().browse(int(thread_id))
-        access_mode = thread_su._mail_get_operation_for_mail_message_operation('create')[thread_su]
+        access_mode = thread_su._mail_get_operation_for_mail_message_operation('create').get(thread_su)
         if not access_mode:
             return request.env[thread_model]  # match _get_thread_with_access void result
         return cls._get_thread_with_access(thread_model, thread_id, mode=access_mode, **kwargs)
@@ -223,7 +243,7 @@ class ThreadController(http.Controller):
     @http.route("/mail/message/update_content", methods=["POST"], type="jsonrpc", auth="public")
     @add_guest_to_context
     def mail_message_update_content(self, message_id, update_data, **kwargs):
-        message = self._get_message_with_access(message_id, mode="create", **kwargs)
+        message = self._get_message_with_access(message_id, mode="write", **kwargs)
         if not message or not self._can_edit_message(message, **kwargs):
             raise NotFound()
         # sudo: mail.message - access is checked in _get_with_access and _can_edit_message
