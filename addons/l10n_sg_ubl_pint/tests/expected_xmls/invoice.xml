@@ -54,7 +54,7 @@
   </cac:AccountingSupplierParty>
   <cac:AccountingCustomerParty>
     <cac:Party>
-      <cbc:EndpointID schemeID="0195">301131415A</cbc:EndpointID>
+      <cbc:EndpointID schemeID="0245">S16FC0121D</cbc:EndpointID>
       <cac:PartyName>
         <cbc:Name>partner_a</cbc:Name>
       </cac:PartyName>
