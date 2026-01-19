@@ -4,13 +4,14 @@ import { removeClass } from "@html_editor/utils/dom";
 import { descendants, selectElements } from "@html_editor/utils/dom_traversal";
 import { closestBlock } from "../utils/blocks";
 import { debounce } from "@web/core/utils/timing";
+import { withSequence, WRITE } from "@html_editor/utils/resource";
 
 export class HintPlugin extends Plugin {
     static id = "hint";
     static dependencies = ["history", "selection"];
     resources = {
         /** Handlers */
-        selectionchange_handlers: this.triggerDebouncedUpdateHints.bind(this),
+        selectionchange_handlers: withSequence(WRITE, this.triggerDebouncedUpdateHints.bind(this)),
         external_history_step_handlers: () => {
             this.clearHints();
             this.updateHints();

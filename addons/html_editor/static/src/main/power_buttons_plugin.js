@@ -5,6 +5,7 @@ import { isEditorTab, isEmptyBlock } from "@html_editor/utils/dom_info";
 import { closestElement, descendants } from "@html_editor/utils/dom_traversal";
 import { omit, pick } from "@web/core/utils/objects";
 import { debounce } from "@web/core/utils/timing";
+import { withSequence, WRITE } from "@html_editor/utils/resource";
 
 /** @typedef {import("./powerbox/powerbox_plugin").PowerboxCommand} PowerboxCommand */
 
@@ -55,7 +56,10 @@ export class PowerButtonsPlugin extends Plugin {
     ];
     resources = {
         layout_geometry_change_handlers: this.updatePowerButtons.bind(this),
-        selectionchange_handlers: this.triggerDebouncedUpdatePowerButtons.bind(this),
+        selectionchange_handlers: withSequence(
+            WRITE,
+            this.triggerDebouncedUpdatePowerButtons.bind(this)
+        ),
         post_mount_component_handlers: this.updatePowerButtons.bind(this),
     };
 
