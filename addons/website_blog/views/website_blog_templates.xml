@@ -32,6 +32,7 @@ list of filtered posts (by date or tag).
         <!-- Check for active options: the stored value may be used in sub-templates too  -->
         <t t-set="opt_blog_cards_design" t-value="is_view_active('website_blog.opt_blog_cards_design')"/>
         <t t-set="opt_blog_promoted_post" t-value="is_view_active('website_blog.opt_blog_promoted_post')"/>
+        <t t-set="opt_blog_split_grid_view" t-value="is_view_active('website_blog.opt_blog_split_grid_view')"/>
         <t t-set="opt_blog_simple_list_view" t-value="is_view_active('website_blog.opt_blog_simple_list_view')"/>
         <t t-set="opt_blog_compact_list_view" t-value="is_view_active('website_blog.opt_blog_compact_list_view')"/>
         <t t-set="opt_blog_list_view" t-value="is_view_active('website_blog.opt_blog_list_view')"/>
@@ -65,11 +66,11 @@ list of filtered posts (by date or tag).
         </div>
 
         <section id="o_wblog_index_content">
-            <div t-attf-class="pt-4 pb-5 #{opt_blog_fullwidth and 'container-fluid' or 'container'}">
+            <div t-attf-class="pt-4 pb-5 #{(opt_blog_fullwidth or opt_blog_split_grid_view) and 'container-fluid' or 'container'} #{opt_blog_split_grid_view and 'gx-0' or ''}">
                 <div t-if="original_search and posts" class="alert alert-warning mt8">
                     No results found for '<span t-out="original_search"/>'. Showing results for '<span t-out="search"/>'.
                 </div>
-                <div class="row">
+                <div t-attf-class="row #{opt_blog_split_grid_view and 'gx-0' or ''}">
                     <div id="o_wblog_posts_loop_container" class="col">
 
                         <t t-if="not blog" t-set="posts_list_show_parent_blog" t-value="True"/>
@@ -190,6 +191,11 @@ list of filtered posts (by date or tag).
     Display post in a list rather than a grid
 -->
 <template id="opt_blog_promoted_post" name="Promoted Post" inherit_id="website_blog.blog_post_short" active="True"/>
+
+<!-- (Option) Blog: Split Sticky Grid
+    Display posts in a split layout with sticky left column and scrollable right grid
+-->
+<template id="opt_blog_split_grid_view" name="Split Grid View" inherit_id="website_blog.blog_post_short" active="False"/>
 
 <template id="opt_blog_fullwidth" name="Full Width" inherit_id="website_blog.blog_post_short" active="False"/>
 
