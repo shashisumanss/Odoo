@@ -474,6 +474,34 @@ export class LinkPlugin extends Plugin {
         );
     }
 
+    applyLinkChanges(params, cursorsToRestore) {
+        if (params.url) {
+            this.linkInDocument.href = params.url;
+        } else {
+            this.linkInDocument.removeAttribute("href");
+        }
+        if (!params.isImage) {
+            if (params.classes) {
+                this.linkInDocument.className = params.classes;
+            } else {
+                this.linkInDocument.removeAttribute("class");
+            }
+            if (params.customStyle) {
+                this.linkInDocument.setAttribute("style", params.customStyle);
+            } else {
+                this.linkInDocument.removeAttribute("style");
+            }
+            if (
+                this.linkInDocument.childElementCount == 0 &&
+                cleanZWChars(this.linkInDocument.innerText) !== params.label
+            ) {
+                this.linkInDocument.innerText = params.label;
+                cursorsToRestore = null;
+            }
+        }
+        return cursorsToRestore;
+    }
+
     /**
      * open the Link popover to edit links
      *
@@ -511,60 +539,15 @@ export class LinkPlugin extends Plugin {
 
         const selectionTextContent = selection?.textContent();
         const isImage = !!findInSelection(selection, "img");
-
-        const applyCallback = (
-            url,
-            label,
-            classes,
-            customStyle,
-            linkTarget,
-            attachmentId,
-            relValue
-        ) => {
+        const applyCallback = (params) => {
             if (this.linkInDocument) {
-                if (url) {
-                    this.linkInDocument.href = url;
-                } else {
-                    this.linkInDocument.removeAttribute("href");
-                }
-                if (relValue) {
-                    this.linkInDocument.setAttribute("rel", relValue);
-                } else {
-                    this.linkInDocument.removeAttribute("rel");
-                }
-                if (linkTarget) {
-                    this.linkInDocument.setAttribute("target", linkTarget);
-                } else {
-                    this.linkInDocument.removeAttribute("target");
-                }
-                if (!isImage) {
-                    if (classes) {
-                        this.linkInDocument.className = classes;
-                    } else {
-                        this.linkInDocument.removeAttribute("class");
-                    }
-                    if (customStyle) {
-                        this.linkInDocument.setAttribute("style", customStyle);
-                    } else {
-                        this.linkInDocument.removeAttribute("style");
-                    }
-                    if (
-                        this.linkInDocument.childElementCount == 0 &&
-                        cleanZWChars(this.linkInDocument.innerText) !== label
-                    ) {
-                        this.linkInDocument.innerText = label;
-                        cursorsToRestore = null;
-                    }
-                }
-            } else if (url) {
+                cursorsToRestore = this.applyLinkChanges(params, cursorsToRestore);
+            } else if (params.url) {
                 // prevent the link creation if the url field was empty
 
                 // create a new link with current selection as a content
-                if ((selectionTextContent && selectionTextContent === label) || isImage) {
-                    const link = this.createLink(url);
-                    if (relValue) {
-                        link.setAttribute("rel", relValue);
-                    }
+                if ((selectionTextContent && selectionTextContent === params.label) || isImage) {
+                    const link = this.createLink(params.url);
                     const image = isImage && findInSelection(selection, "img");
                     const figure =
                         image?.parentElement?.matches("figure[contenteditable=false]") &&
@@ -597,24 +580,21 @@ export class LinkPlugin extends Plugin {
                         this.dependencies.dom.insert(link);
                     }
                     this.linkInDocument = link;
-                } else if (label) {
-                    const link = this.createLink(url, label);
-                    if (classes) {
-                        link.className = classes;
+                } else if (params.label) {
+                    const link = this.createLink(params.url, params.label);
+                    if (params.classes) {
+                        link.className = params.classes;
                     }
-                    if (customStyle) {
-                        link.setAttribute("style", customStyle);
-                    }
-                    if (linkTarget) {
-                        link.setAttribute("target", linkTarget);
+                    if (params.customStyle) {
+                        link.setAttribute("style", params.customStyle);
                     }
                     this.linkInDocument = link;
                     cursorsToRestore = null;
                     this.dependencies.dom.insert(link);
                 }
             }
-            if (attachmentId) {
-                this.linkInDocument.dataset.attachmentId = attachmentId;
+            if (params.attachmentId) {
+                this.linkInDocument.dataset.attachmentId = params.attachmentId;
             }
         };
 
