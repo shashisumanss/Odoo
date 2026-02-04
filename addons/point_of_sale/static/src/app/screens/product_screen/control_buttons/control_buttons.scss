@@ -1,11 +1,50 @@
 .control-buttons-modal {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(var(--grid-columns, 1), 1fr);
 
-    @include media-breakpoint-down(lg) {
-        grid-template-columns: repeat(2, 1fr);
-    }
+    @include media-breakpoint-up(lg) {
+        .control-button {
+            aspect-ratio: 1.1;
+            
+            &.o_guests_button .o_guests_number {
+                width: 2rem;
+                line-height: 2rem;
+            }
+        }
+        
+        &:has(.control-button:nth-child(3)) {
+            --grid-columns: 3;
+        }
+        
+        &:has(.control-button:nth-child(4)) {
+            --grid-columns: 4;
+        }
+        
+        &:has(.control-button:nth-child(5)) {
+            --grid-columns: 5;
+        }
+        
+        &:has(.control-button:nth-child(6)) {
+            --grid-columns: 3;
+        }
+        
+        &:has(.control-button:nth-child(7)) {
+            --grid-columns: 4;
+        }
+        
+        &:has(.control-button:nth-child(9)) {
+            --grid-columns: 3;
+        }
+        
+        &:has(.control-button:nth-child(10)) {
+            --grid-columns: 5;
+        }
 
-    @include media-breakpoint-down(sm) {
-        grid-template-columns: 1fr;
+        &:has(.control-button:nth-child(11)) {
+            --grid-columns: 4;
+        }
+
+        &:has(.control-button:nth-child(13)) {
+            --grid-columns: 5;
+        }
     }
 }
