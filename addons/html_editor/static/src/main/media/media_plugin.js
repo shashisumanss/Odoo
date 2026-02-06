@@ -100,7 +100,15 @@ export class MediaPlugin extends Plugin {
         selectors_for_feff_providers: () =>
             `:is(${paragraphRelatedElementsSelector}, ${FORMATTABLE_TAGS.join(
                 ", "
+<<<<<<< 0b820560086209e0b472a9fde7205e7edde95dc7
             )}, A) > :is(${ICON_SELECTOR})`,
+||||||| c531f7c0c0230149bba28653cf51bfb97789362f
+            )}, A) > :is(${ICON_SELECTOR})`,
+        before_save_handlers: this.savePendingImages.bind(this),
+=======
+            )}, A, LI) > :is(${ICON_SELECTOR})`,
+        before_save_handlers: this.savePendingImages.bind(this),
+>>>>>>> 551c181f611179ce4ce145500059fcd363d53a30
     };
 
     setup() {
