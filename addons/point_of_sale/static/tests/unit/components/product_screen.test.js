@@ -1,8 +1,8 @@
-import { test, expect } from "@odoo/hoot";
-import { mountWithCleanup } from "@web/../tests/web_test_helpers";
-import { setupPosEnv } from "../utils";
+import { expect, test } from "@odoo/hoot";
 import { ProductScreen } from "@point_of_sale/app/screens/product_screen/product_screen";
+import { mountWithCleanup, onRpc } from "@web/../tests/web_test_helpers";
 import { definePosModels } from "../data/generate_model_definitions";
+import { setupPosEnv } from "../utils";
 
 definePosModels();
 
@@ -22,6 +22,12 @@ test("_getProductByBarcode", async () => {
 });
 
 test("fastValidate", async () => {
+    // Fonts
+    onRpc("/css", () => "");
+    onRpc("/fonts/*", () => "");
+    onRpc("/point_of_sale/static/*", () => "");
+    onRpc("/web/static/*", () => "");
+
     const store = await setupPosEnv();
     store.addNewOrder();
     const order = store.getOrder();

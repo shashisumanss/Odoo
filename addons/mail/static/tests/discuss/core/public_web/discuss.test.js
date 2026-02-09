@@ -19,7 +19,7 @@ defineMailModels();
 test("open channel in discuss from push notification", async () => {
     patchWithCleanup(window.navigator, {
         serviceWorker: Object.assign(new EventBus(), {
-            register: () => Promise.resolve(),
+            register: () => Promise.resolve({ active: new EventTarget() }),
             ready: Promise.resolve(),
         }),
     });
