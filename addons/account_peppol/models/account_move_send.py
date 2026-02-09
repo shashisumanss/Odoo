@@ -218,6 +218,9 @@ class AccountMoveSend(models.AbstractModel):
 
         edi_user = next(iter(invoices_data)).company_id.account_peppol_edi_user
 
+        if not edi_user:
+            return
+
         if not self.env['res.company']._with_locked_records(to_lock_peppol_invoices, allow_raising=False):
             _logger.error('Failed to lock invoices for Peppol sending')
             return
