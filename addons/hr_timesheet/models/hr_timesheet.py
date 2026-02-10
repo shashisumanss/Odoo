@@ -239,6 +239,8 @@ class AccountAnalyticLine(models.Model):
             project = self.env['project.project'].sudo().browse(vals.get('project_id'))
             if not (task or project):
                 # It is not a timesheet
+                if self.env.context.get('timesheet_allow_no_project'):
+                    vals['name'] = vals.get('name') or '/'
                 continue
             elif task:
                 if not task.project_id:

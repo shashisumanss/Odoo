@@ -52,11 +52,14 @@
             <field name="model_id" ref="analytic.model_account_analytic_line"/>
             <field name="domain_force">[
                 ('user_id', '=', user.id),
-                ('project_id', '!=', False),
-                '|', '|',
-                    ('project_id.privacy_visibility', 'in', ['employees', 'portal']),
+                '|',
+                    ('project_id', '=', False),
+                    '&amp;',
+                        ('project_id', '!=', False),
+                        ('project_id.privacy_visibility', 'in', ['employees', 'portal']),
+                '|',
                     ('partner_id', '=', user.partner_id.id),
-                    ('message_partner_ids', 'in', [user.partner_id.id])
+                    ('message_partner_ids', 'in', [user.partner_id.id]),
             ]</field>
             <field name="groups" eval="[(4, ref('group_hr_timesheet_user'))]"/>
         </record>
@@ -65,9 +68,12 @@
             <field name="name">account.analytic.line.timesheet.approver</field>
             <field name="model_id" ref="analytic.model_account_analytic_line" />
             <field name="domain_force">[
-                ('project_id', '!=', False),
-                '|', '|',
-                    ('project_id.privacy_visibility', 'in', ['employees', 'portal']),
+                '|',
+                    ('project_id', '=', False),
+                    '&amp;',
+                        ('project_id', '!=', False),
+                        ('project_id.privacy_visibility', 'in', ['employees', 'portal']),
+                '|',
                     ('message_partner_ids', 'in', [user.partner_id.id]),
                     ('partner_id', '=', user.partner_id.id),
             ]</field>
@@ -77,7 +83,7 @@
         <record id="timesheet_line_rule_manager" model="ir.rule">
             <field name="name">account.analytic.line.timesheet.manager</field>
             <field name="model_id" ref="analytic.model_account_analytic_line"/>
-            <field name="domain_force">[('project_id', '!=', False)]</field>
+            <field name="domain_force">['|', ('project_id', '!=', False), ('user_id', '=', user.id)]</field>
             <field name="groups" eval="[(4, ref('group_timesheet_manager')), (4, ref('project.group_project_manager'))]"/>
         </record>
 
