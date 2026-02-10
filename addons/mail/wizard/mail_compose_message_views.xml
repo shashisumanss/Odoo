@@ -52,7 +52,11 @@
                                 options="{'on_tag_click': 'open_form'}"
                                 context="{'force_email': True, 'show_email': True, 'form_view_ref': 'base.view_partner_simple_form', 'forward_mode': True}"/>
                         </div>
-                        <field name="subject" placeholder="e.g. Welcome to MyCompany!" required="True"/>
+                        <field name="subject_placeholder" invisible="1"/><!--for placeholder_field option of subject-->
+                        <field name="subject"
+                            widget="char_with_placeholder_field" options="{'placeholder_field': 'subject_placeholder'}"
+                            required="composition_batch or composition_mode != 'comment' or not model"
+                        />
                         <field name="reply_to" placeholder="e.g. info@company.com"
                             invisible="reply_to_mode == 'update'"
                             required="reply_to_mode != 'update'"/>

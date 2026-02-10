@@ -16,10 +16,12 @@
                         <group class="align-items-stretch mx-0">
                             <group class="px-0">
                                 <field name="email_from" invisible="not email_from"/>
-                                <field name="subject" class="fw-bold"/>
-                                <label for="recipient_names" string="To"/>
-                                <field name="recipient_names" invisible="not recipient_names" nolabel="1"/>
-                                <span invisible="recipient_names">(unspecified)</span>
+                                <label for="subject" class="o_cell"/>
+                                <field name="subject" class="fw-bold o_cell" invisible="not subject" nolabel="1"/>
+                                <span name="subject" class="text-muted user-select-none o_cell" invisible="subject">Default</span>
+                                <label for="recipient_names" string="To" class="o_cell"/>
+                                <field name="recipient_names" class="o_cell" invisible="not recipient_names" nolabel="1"/>
+                                <span invisible="recipient_names" class="text-muted user-select-none o_cell">(unspecified)</span>
                                 <field name="reply_to" invisible="not reply_to"/>
                                 <field name="scheduled_date" invisible="not scheduled_date"/>
                             </group>

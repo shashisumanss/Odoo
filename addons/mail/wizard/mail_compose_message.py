@@ -79,6 +79,9 @@ class MailComposeMessage(models.TransientModel):
     subject = fields.Char(
         'Subject',
         compute='_compute_subject', readonly=False, store=True)
+    subject_placeholder = fields.Char(
+        'Subject Placeholder', compute='_compute_subject_placeholder',
+    )
     body = fields.Html(
         'Contents',
         render_engine='qweb', render_options={'post_process': True},
@@ -231,6 +234,22 @@ class MailComposeMessage(models.TransientModel):
                     res_ids = composer._evaluate_res_ids()
                     subject = self.env[composer.model].browse(res_ids)._message_get_suggested_subject_batch()[res_ids[0]]
                 composer.subject = subject
+
+    @api.depends('composition_mode', 'composition_batch', 'model_is_thread', 'res_domain', 'res_ids')
+    def _compute_subject_placeholder(self):
+        """Writeable version of subject, only computed when the default changes."""
+        for composer in self:
+            if (composer.model and
+                composer.composition_mode == 'comment'
+                and not composer.composition_batch
+            ):
+                res_ids = composer._evaluate_res_ids()
+                if composer.model_is_thread and res_ids:
+                    composer.subject_placeholder = self.env[composer.model].browse(res_ids)._message_get_suggested_subject_batch()[res_ids[0]]
+                else:
+                    composer.subject_placeholder = self.env[composer.model].browse(res_ids).display_name
+            else:
+                composer.subject_placeholder = _('e.g. Welcome to MyCompany!')
 
     @api.depends('composition_mode', 'model', 'res_domain', 'res_ids',
                  'template_id')
@@ -1318,6 +1337,20 @@ class MailComposeMessage(models.TransientModel):
             new_attachment_ids.reverse()
             self.write({'attachment_ids': [Command.set(new_attachment_ids)]})
 
+        # the "default" in single-recipient rendered comment mode should be the suggested subject
+        # as is shown in the subject placeholder.
+        # This is because the user is likely to void the subject if it was set by a template for example
+        # so we assume in those cases the user will want to keep using the existing subject.
+        fallback_subject = ''
+        if (
+            self.composition_mode == 'comment' and not self.composition_batch
+            and self.model_is_thread and self.model and res_ids
+        ):
+            fallback_subject = (
+                self.env[self.model].browse(res_ids)._message_get_suggested_subject_batch()[res_ids[0]]
+                or fallback_subject
+            )
+
         return {
             res_id: {
                 'attachment_ids': [attach.id for attach in self.attachment_ids],
@@ -1325,7 +1358,7 @@ class MailComposeMessage(models.TransientModel):
                 'email_from': self.email_from,
                 'partner_ids': self.partner_ids.ids,
                 'scheduled_date': self.scheduled_date,
-                'subject': self.subject or '',
+                'subject': self.subject or fallback_subject,
                 **(
                     {
                         # notify parameter to force layout lang
