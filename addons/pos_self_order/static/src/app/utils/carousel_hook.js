@@ -10,52 +10,59 @@ import { session } from "@web/session";
  *   after their full duration.
  *
  * @param {string} refName
- *   Name of the OWL ref pointing to the carousel container element.
  * @param {number} [timeIntervalSec=5]
- *   Default interval (in seconds) used for image slides.
  */
 export function useCarousel(refName, timeIntervalSec = 5) {
     const carouselRef = useRef(refName);
-    let carousel = null;
-    let carouselTimeout = null;
+
+    let carousel;
+    let timeoutId;
 
     const _clearTimeout = () => {
-        if (carouselTimeout) {
-            clearTimeout(carouselTimeout);
-            carouselTimeout = null;
+        if (timeoutId) {
+            clearTimeout(timeoutId);
+            timeoutId = null;
         }
     };
 
-    const _getIntervalTime = () => {
+    const _waitForVideoMetadata = (video) =>
+        new Promise((resolve) => {
+            video.addEventListener("loadedmetadata", resolve, { once: true });
+        });
+
+    const _getIntervalTime = async () => {
         if (!carousel) {
             return 0;
         }
-        const activeElement = carousel._activeElement || carousel._getItems()[0];
-        const video = activeElement.querySelector("video");
-        if (video?.currentTime) {
-            video.currentTime = 0;
+        const activeElement = carousel._activeElement ?? carousel._getItems()[0];
+        const video = activeElement?.querySelector("video");
+        if (!video) {
+            return timeIntervalSec * 1000;
         }
-        return (video?.duration || timeIntervalSec) * 1000;
+
+        video.currentTime = 0;
+        if (!isNaN(video.duration) && video.duration > 0) {
+            return video.duration * 1000;
+        }
+        // wait for video metadata is loaded
+        await _waitForVideoMetadata(video);
+        return video.duration * 1000;
     };
 
-    const _startTimeout = () => {
+    const scheduleNextSlide = async () => {
         _clearTimeout();
-        carouselTimeout = setTimeout(
-            () => carousel.next(),
-            session.test_mode ? 100 : _getIntervalTime()
-        );
+        const delay = session.test_mode ? 100 : await _getIntervalTime();
+        timeoutId = setTimeout(() => carousel.next(), delay);
     };
 
     onMounted(() => {
         carousel = new Carousel(carouselRef.el);
-        carouselRef.el.addEventListener("slid.bs.carousel", _startTimeout);
-        setTimeout(_startTimeout, 100);
+        carouselRef.el.addEventListener("slid.bs.carousel", scheduleNextSlide);
+        setTimeout(scheduleNextSlide, 100);
     });
 
     onWillUnmount(() => {
         _clearTimeout();
-        if (carouselRef.el) {
-            carouselRef.el.removeEventListener("slid.bs.carousel", _startTimeout);
-        }
+        carouselRef.el?.removeEventListener("slid.bs.carousel", scheduleNextSlide);
     });
 }
