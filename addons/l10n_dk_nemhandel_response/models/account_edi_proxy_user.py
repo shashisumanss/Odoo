@@ -10,7 +10,7 @@ class AccountEdiProxyClientUser(models.Model):
 
     def _nemhandel_send_response(self, reference_moves, status, note=False):
         self.ensure_one()
-        reference_moves = reference_moves.filtered('nemhandel_message_uuid')
+        reference_moves = reference_moves.filtered(lambda rm: rm.nemhandel_message_uuid and rm.partner_id.nemhandel_response_support)
         if not reference_moves:
             return
 
@@ -26,7 +26,7 @@ class AccountEdiProxyClientUser(models.Model):
                 },
             )
         except UserError as e:
-            log_message = Markup(self.env._("An error occurred with the Nemhandel proxy while responding to this invoice's expeditor.<br/>Response: %s - %s - %s", status, e.code, e.message))
+            log_message = Markup(self.env._("An error occurred with the Nemhandel proxy while responding to this invoice's expeditor.<br/>Response: %s - %s", status, str(e)))
             reference_moves._message_log_batch(
                 bodies={move.id: log_message for move in reference_moves},
             )
