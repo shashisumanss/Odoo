@@ -74,10 +74,10 @@
                         </div>
                     </group>
                     <field name="description"/>
-                    <footer class="d-flex justify-content-end gap-1">
+                    <div class="d-flex justify-content-end gap-1">
                         <button name="action_approve" string="Approve" type="object" close="1" invisible="state not in ['confirm', 'refuse'] or not is_manager"/>
                         <button name="action_refuse" string="Refuse" type="object" close="1" invisible="state == 'refuse' or not is_manager"/>
-                    </footer>
+                    </div>
                 </sheet>
             </form>
         </field>
