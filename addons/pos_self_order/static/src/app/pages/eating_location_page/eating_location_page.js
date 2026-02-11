@@ -16,7 +16,7 @@ export class EatingLocationPage extends Component {
     }
 
     onClickBack() {
-        this.router.back();
+        this.router.navigate(this.redirectPage || "default");
     }
 
     selectPreset(preset) {
