@@ -381,9 +381,15 @@ export function useVisible(refName, cb, { ready = true } = {}) {
  * @property {function} clear
  * @property {function} highlightMessage
  * @property {number|null} highlightedMessageId
+ */
+
+/**
+ * @param {function(): import("models").Thread|null} getThread
+ * @param {function(): Object} [getFetchParams=() => ({})]
+ * @param {number} [duration=2000]
  * @returns {MessageScrolling}
  */
-export function useMessageScrolling(duration = 2000) {
+export function useMessageScrolling(getThread, getFetchParams = () => ({}), duration = 2000) {
     let timeout;
     const state = useState({
         clear() {
@@ -395,17 +401,17 @@ export function useMessageScrolling(duration = 2000) {
         },
         /**
          * @param {import("models").Message} message
-         * @param {import("models").Thread} thread
          */
-        async highlightMessage(message, thread) {
-            if (thread.model !== "mail.box" && thread.notEq(message.thread)) {
+        async highlightMessage(message) {
+            const thread = getThread();
+            if (!thread || (thread.model !== "mail.box" && thread.notEq(message.thread))) {
                 return;
             }
             state.initiated = true;
             let messageScrollDirection;
             if (message.notIn(thread.messages)) {
                 messageScrollDirection = message.id < thread.messages[0]?.id ? "top" : "bottom";
-                await thread.loadAround(message.id);
+                await thread.loadAround(message.id, getFetchParams());
             }
             const lastHighlightedMessageId = state.highlightedMessageId;
             this.clear();

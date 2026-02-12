@@ -2,10 +2,13 @@ import { Thread } from "@mail/core/common/thread_model";
 import { patch } from "@web/core/utils/patch";
 
 patch(Thread.prototype, {
-    /** @param {string[]} requestList */
-    async fetchThreadData(requestList) {
+    /**
+     * @param {string[]} requestList
+     * @param {Object} [fetchParams]
+     */
+    async fetchThreadData(requestList, fetchParams = {}) {
         if (requestList.includes("messages")) {
-            this.fetchNewMessages();
+            this.fetchNewMessages(fetchParams);
         }
         await this.store.fetchStoreData("mail.thread", {
             access_params: this.rpcParams,
