@@ -1,6 +1,21 @@
 from odoo import Command
 from odoo.addons.account_edi_ubl_cii.tests.common import TestUblBis3Common, TestUblCiiBECommon
+<<<<<<< bc84c2c2b39532a5958fcb05c56bf81189750c8f
 from odoo.addons.base.tests.files import DOCX_RAW, XLSX_RAW
+||||||| 1a62c4333de61a4e1358ef8e229b2e0f5a3e9826
+try:
+    from odoo.addons.test_mimetypes.tests.test_guess_mimetypes import contents
+except ImportError:
+    contents = None
+
+=======
+from odoo.exceptions import UserError
+try:
+    from odoo.addons.test_mimetypes.tests.test_guess_mimetypes import contents
+except ImportError:
+    contents = None
+
+>>>>>>> da615847b5bf29998bcd03c93b2dbb0024b691de
 from odoo.tests import tagged
 
 
@@ -622,3 +637,35 @@ class TestUblExportBis3BE(TestUblBis3Common, TestUblCiiBECommon):
 
         self._generate_invoice_ubl_file(invoice)
         self._assert_invoice_ubl_file(invoice, 'test_invoice_product_commodity_code_cpv')
+
+    def test_invoice_PEPPOL_EN16931_R010_R020_ensure_customer_supplier_endpoint_id(self):
+        """
+        [PEPPOL-EN16931-R010] Buyer electronic address MUST be provided.
+        [PEPPOL-EN16931-R020] Seller electronic address MUST be provided.
+        """
+        partner = self.env['res.partner'].create({
+            **self._create_partner_default_values(),
+            'name': "partner",
+            'country_id': self.env.ref('base.be').id,
+        })
+        tax_21 = self.percent_tax(21.0)
+        product = self._create_product(lst_price=10.0, taxes_id=tax_21)
+        invoice = self._create_invoice_one_line(
+            product_id=product,
+            partner_id=partner,
+            post=True,
+        )
+
+        # Check customer's endpoint.
+        with self.assertRaisesRegex(UserError, r".*\[PEPPOL\-EN16931\-R010\].*"):
+            self._generate_invoice_ubl_file(invoice)
+
+        # Check supplier's endpoint.
+        partner.peppol_eas = '0208'
+        partner.peppol_endpoint = '0477472701'
+        self.env.company.partner_id.vat = None
+        self.env.company.partner_id.company_registry = None
+        self.env.company.partner_id.peppol_eas = None
+        self.env.company.partner_id.peppol_endpoint = None
+        with self.assertRaisesRegex(UserError, r".*\[PEPPOL\-EN16931\-R020\].*"):
+            self._generate_invoice_ubl_file(invoice)
