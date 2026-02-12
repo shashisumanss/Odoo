@@ -961,6 +961,9 @@ export class SearchModel extends EventBus {
             );
             if (index >= 0) {
                 this.query.splice(index, 1);
+                if (searchItem.type === "parentFilter") {
+                    continue;
+                }
                 if (!yearSelected(this._getSelectedGeneratorIds(searchItemId))) {
                     // This is the case where generatorId was the last option
                     // of type 'year' to be there before being removed above.
@@ -972,9 +975,11 @@ export class SearchModel extends EventBus {
                 }
             } else {
                 if (generatorId.startsWith("custom")) {
-                    this.query = this.query.filter(
-                        (queryElem) => searchItemId !== queryElem.searchItemId
-                    );
+                    if (searchItem.type !== "parentFilter") {
+                        this.query = this.query.filter(
+                            (queryElem) => searchItemId !== queryElem.searchItemId
+                        );
+                    }
                     this.query.push({ searchItemId, generatorId });
                     continue;
                 }
@@ -1755,9 +1760,11 @@ export class SearchModel extends EventBus {
             );
             return dateFilterRange[key];
         }
-        return searchItem.optionsParams.customOptions
+        const options = searchItem.optionsParams.customOptions
             .filter((item) => generatorIds.includes(item.id))
-            .map((o) => o[key])[0];
+            .map((o) => o[key]);
+
+        return key === "domain" ? Domain.or(options) : options;
     }
 
     /**
