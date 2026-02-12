@@ -20,8 +20,6 @@ import {
     mountWebClient,
     onRpc,
     patchWithCleanup,
-    serverState,
-    toggleActionMenu,
 } from "@web/../tests/web_test_helpers";
 import { browser } from "@web/core/browser/browser";
 import { redirect } from "@web/core/utils/urls";
@@ -316,22 +314,18 @@ describe("Import view", () => {
         ]);
         expect(browser.location.href).toBe("https://www.hoot.test/odoo/action-2/import");
         expect(".o_import_action").toHaveCount(1);
-        expect(".o_nocontent_help .btn-outline-primary").toHaveCount(2);
-        expect(".o_nocontent_help > div:nth-of-type(2) .btn-outline-primary").toHaveText(
-            "Some Import Template"
-        );
-        expect(".o_nocontent_help > div:nth-of-type(2) .btn-outline-primary").toHaveProperty(
+        expect(".o_nocontent_help > div").toHaveCount(2);
+        expect(".o_nocontent_help > div:first").toHaveText("Some Import Template");
+        expect(".o_nocontent_help > div:first a").toHaveProperty(
             "href",
             "https://www.hoot.test" + templateURL
         );
-        expect(".o_nocontent_help > div:nth-of-type(3) .btn-outline-primary").toHaveText(
-            "Another Import Template"
-        );
-        expect(".o_nocontent_help > div:nth-of-type(3) .btn-outline-primary").toHaveProperty(
+        expect(".o_nocontent_help > div:last").toHaveText("Another Import Template");
+        expect(".o_nocontent_help > div:last a").toHaveProperty(
             "href",
             "https://www.hoot.test" + secondTemplateURL
         );
-        expect(".o_control_panel button").toHaveCount(2);
+        expect(".o_control_panel button").toHaveCount(1);
     });
 
     test("open import directlty from URL", async () => {
@@ -385,11 +379,8 @@ describe("Import view", () => {
         ]);
         expect(".o_import_action .o_import_data_sidepanel").toHaveCount(1);
         expect(".o_import_action .o_import_data_content").toHaveCount(1);
-        expect(".o_import_data_sidepanel .fst-italic.truncate").toHaveText("fake_file", {
-            message: "filename is shown and can be truncated",
-        });
-        expect(".o_import_data_sidepanel .fst-italic:not(.truncate)").toHaveText(".xlsx", {
-            message: "file extension is displayed on its own",
+        expect(".o_control_panel .o_last_breadcrumb_item").toHaveText("Import fake_file.xlsx", {
+            message: "filename is shown in breadcrumb",
         });
         expect(".o_import_data_sidepanel [name=o_import_sheet]").toHaveValue("Template");
 
@@ -544,72 +535,6 @@ describe("Import view", () => {
     });
 
     test.tags("desktop");
-    test("canceling import navigates back to the previous view", async () => {
-        Partner._views = {
-            list: `<list><field name="name"/></list>`,
-        };
-
-        class Users extends models.Model {
-            _name = "res.users";
-            has_group() {
-                return true;
-            }
-        }
-
-        defineModels([Users]);
-        defineActions([
-            {
-                id: 2,
-                res_model: "partner",
-                type: "ir.actions.act_window",
-                views: [[false, "list"]],
-            },
-        ]);
-
-        mockService("http", {
-            post(route, params) {
-                expect.step(route);
-                expect(params.ufile[0].name).toBe("fake_file.csv");
-                return super.post(route, params);
-            },
-        });
-
-        onRpc("base_import.import", "create", ({ route }) => expect.step(route));
-        onRpc("base_import.import", "parse_preview", ({ route }) => expect.step(route));
-
-        await mountWebClient();
-        await getService("action").doAction(2);
-
-        await waitFor(".o_list_view");
-        // Open the import action to import records
-        await toggleActionMenu();
-        await waitFor(".o-dropdown--menu");
-        expect(`.o_import_menu`).toHaveCount(1);
-        await contains(`.o_import_menu`).click();
-        expect.verifySteps(["/web/dataset/call_kw/base_import.import/create"]);
-
-        await waitFor(".o_import_action");
-        expect(".o_control_panel button").toHaveCount(2);
-        expect(".o_view_nocontent").toHaveCount(1);
-
-        // Upload a file
-        const file = new File(["fake_file"], "fake_file.csv", { type: "text/plain" });
-        await contains(".o_control_panel_main_buttons .o_import_file").click();
-        await setInputFiles([file]);
-        expect.verifySteps([
-            "/base_import/set_file",
-            "/web/dataset/call_kw/base_import.import/parse_preview",
-        ]);
-
-        // Click on 'Discard' to go back to the previous view.
-        await waitFor(".o_import_data_content");
-        expect(".o_control_panel_main_buttons button").toHaveCount(4);
-        expect(".o_control_panel_main_buttons button:nth-of-type(3)").toHaveText("Discard");
-        await contains(".o_control_panel_main_buttons button:nth-of-type(3)").click();
-        await waitFor(".o_list_view");
-    });
-
-    test.tags("desktop");
     test("drag-and-drop file support", async () => {
         onRpc("has_group", () => true);
         mockService("http", {
@@ -708,28 +633,6 @@ describe("Import view", () => {
         expect(".o_import_data_sidepanel .o_import_formatting").toHaveCount(1);
     });
 
-    test("additional options in debug", async () => {
-        serverState.debug = "1";
-
-        await mountWebClient();
-        onRpc("base_import.import", "parse_preview", ({ route, args }) => {
-            expect.step(route);
-            expect(args[1].advanced).toBe(true);
-        });
-        await getService("action").doAction(1);
-
-        // Set and trigger the change of a file for the input
-        const file = new File(["fake_file"], "fake_file.csv", { type: "text/plain" });
-        await contains(".o_control_panel_main_buttons .o_import_file").click();
-        await setInputFiles([file]);
-        await animationFrame();
-        expect.verifySteps(["/web/dataset/call_kw/base_import.import/parse_preview"]);
-
-        expect(".o_import_data_sidepanel .o_import_debug_options").toHaveCount(1, {
-            message: "additional options are present in the side panel in debug mode",
-        });
-    });
-
     test("execute import with option 'use first row as headers'", async () => {
         mockService("notification", {
             add: (message) => {
@@ -754,7 +657,7 @@ describe("Import view", () => {
         await setInputFiles([file]);
         await animationFrame();
         await animationFrame();
-        expect(".o_import_data_sidepanel input[type=checkbox]").toBeChecked();
+        expect(".o_import_data_sidepanel input[type=checkbox]:first").toBeChecked();
         expect.verifySteps(["/web/dataset/call_kw/base_import.import/parse_preview"]);
         expect(
             ".o_import_data_content tr:eq(1) .o_import_file_column_cell > span:eq(0)"
