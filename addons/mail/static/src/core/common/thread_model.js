@@ -100,6 +100,8 @@ export class Thread extends Record {
     counter = 0;
     counter_bus_id = 0;
     /** @type {string} */
+    defaultSubject;
+    /** @type {string} */
     description;
     /** @type {string} */
     display_name;
@@ -193,6 +195,8 @@ export class Thread extends Record {
      * @type {number|'bottom'}
      */
     scrollTop = "bottom";
+    /** @type {string} */
+    suggestedSubject;
     transientMessages = fields.Many("mail.message");
     /* The additional recipients are the recipients that are manually added
      * by the user by using the "To" field of the Chatter. */

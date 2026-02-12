@@ -9,7 +9,7 @@ import json
 from odoo import _, api, fields, models, Command, tools
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Domain
-from odoo.tools.mail import is_html_empty, email_normalize, email_split_and_format
+from odoo.tools.mail import is_html_empty, email_normalize, email_split_and_format, html_remove_xpath
 from odoo.tools.misc import clean_context
 from odoo.addons.mail.tools.parser import parse_res_ids
 
@@ -79,6 +79,9 @@ class MailComposeMessage(models.TransientModel):
     subject = fields.Char(
         'Subject',
         compute='_compute_subject', readonly=False, store=True)
+    subject_placeholder = fields.Char(
+        'Subject Placeholder', compute='_compute_subject_placeholder',
+    )
     body = fields.Html(
         'Contents',
         render_engine='qweb', render_options={'post_process': True},
@@ -229,11 +232,24 @@ class MailComposeMessage(models.TransientModel):
                     composer.composition_mode == 'comment' and
                     not composer.composition_batch):
                     res_ids = composer._evaluate_res_ids()
-                    if composer.model_is_thread:
-                        subject = self.env[composer.model].browse(res_ids)._message_compute_subject()
-                    else:
-                        subject = self.env[composer.model].browse(res_ids).display_name
+                    subject = self.env[composer.model].browse(res_ids)._message_get_suggested_subject_batch()[res_ids[0]]
                 composer.subject = subject
+
+    @api.depends('composition_mode', 'composition_batch', 'model_is_thread', 'res_domain', 'res_ids')
+    def _compute_subject_placeholder(self):
+        """Writeable version of subject, only computed when the default changes."""
+        for composer in self:
+            if (composer.model and
+                composer.composition_mode == 'comment'
+                and not composer.composition_batch
+            ):
+                res_ids = composer._evaluate_res_ids()
+                if composer.model_is_thread and res_ids:
+                    composer.subject_placeholder = self.env[composer.model].browse(res_ids)._message_get_suggested_subject_batch()[res_ids[0]]
+                else:
+                    composer.subject_placeholder = self.env[composer.model].browse(res_ids).display_name
+            else:
+                composer.subject_placeholder = _('e.g. Welcome to MyCompany!')
 
     @api.depends('composition_mode', 'model', 'res_domain', 'res_ids',
                  'template_id')
@@ -511,8 +527,13 @@ class MailComposeMessage(models.TransientModel):
         When not having a template, recipients may come from the parent in
         comment mode, to be sure to notify the same people. """
         for composer in self:
-            if (composer.template_id and composer.composition_mode == 'comment'
-                and not composer.composition_batch):
+            template = composer.template_id
+            # Use template in comment mode only if there are no partners yet or if the template specifies different ones
+            # as suggested recipients should normally not change and we don't want to re-add them every time
+            if (template and composer.composition_mode == 'comment'
+                and not composer.composition_batch
+                and (not template.use_default_to or not composer.partner_ids)
+            ):
                 res_ids = composer._evaluate_res_ids() or [0]
                 rendered_values = composer._generate_template_for_composer(
                     res_ids,
@@ -808,7 +829,8 @@ class MailComposeMessage(models.TransientModel):
                     raise UserError(_("No recipient found."))
                 messages += message
             else:
-                messages += ActiveModel.browse(res_id).message_post(**post_values)
+                thread = ActiveModel.browse(res_id)
+                messages += thread.message_post(**post_values)
         return messages
 
     def _action_send_mail_mass_mail(self, res_ids, auto_commit=False):
@@ -885,7 +907,9 @@ class MailComposeMessage(models.TransientModel):
             'view_id': self.env.ref('mail.mail_compose_message_view_form_template_save').id,
             'name': _('Create a Mail Template'),
             'res_model': 'mail.compose.message',
-            'context': {'dialog_size': 'medium'},
+            'context': {
+                'dialog_size': 'medium',
+            },
             'target': 'new',
             'res_id': self.id,
         }
@@ -896,9 +920,12 @@ class MailComposeMessage(models.TransientModel):
         if not self.model or not self.model in self.env:
             raise UserError(_('Template creation from composer requires a valid model.'))
         model_id = self.env['ir.model']._get_id(self.model)
+        template_body = self.body
+        if template_body:
+            template_body = html_remove_xpath(template_body, "//*[hasclass('o_mail_reply_container')]")
         values = {
             'name': self.template_name,
-            'body_html': self.body,
+            'body_html': template_body,
             'model_id': model_id,
             'use_default_to': True,
             'user_id': self.env.uid,
@@ -912,8 +939,8 @@ class MailComposeMessage(models.TransientModel):
                 attachments.write({'res_model': template._name, 'res_id': template.id})
                 template.attachment_ids = self.attachment_ids
 
-        # generate the saved template
-        self.write({'template_id': template.id})
+        # save the new cleaned template, keep the original body
+        self.write({'template_id': template.id, 'body': self.body})
         return _reopen(self, self.id, self.model, context={**self.env.context, 'dialog_size': 'large'})
 
     def cancel_save_template(self):
@@ -1313,6 +1340,20 @@ class MailComposeMessage(models.TransientModel):
             new_attachment_ids.reverse()
             self.write({'attachment_ids': [Command.set(new_attachment_ids)]})
 
+        # the "default" in single-recipient rendered comment mode should be the suggested subject
+        # as is shown in the subject placeholder.
+        # This is because the user is likely to void the subject if it was set by a template for example
+        # so we assume in those cases the user will want to keep using the existing subject.
+        fallback_subject = ''
+        if (
+            self.composition_mode == 'comment' and not self.composition_batch
+            and self.model_is_thread and self.model and res_ids
+        ):
+            fallback_subject = (
+                self.env[self.model].browse(res_ids)._message_get_suggested_subject_batch()[res_ids[0]]
+                or fallback_subject
+            )
+
         return {
             res_id: {
                 'attachment_ids': [attach.id for attach in self.attachment_ids],
@@ -1320,7 +1361,7 @@ class MailComposeMessage(models.TransientModel):
                 'email_from': self.email_from,
                 'partner_ids': self.partner_ids.ids,
                 'scheduled_date': self.scheduled_date,
-                'subject': self.subject or '',
+                'subject': self.subject or fallback_subject,
                 **(
                     {
                         # notify parameter to force layout lang
@@ -1574,7 +1615,12 @@ class MailComposeMessage(models.TransientModel):
         ) or []
 
     def _set_value_from_template(self, template_fname, composer_fname=False):
-        """ Set composer value from its template counterpart. In monorecord
+        composer_fname = composer_fname or template_fname
+        self[composer_fname] = self._get_value_from_template(template_fname, composer_fname=composer_fname)
+        return self[composer_fname]
+
+    def _get_value_from_template(self, template_fname, composer_fname=False):
+        """ Get composer value from its template counterpart. In monorecord
         comment mode, we get directly the rendered value, giving the real
         value to the user. Otherwise we get the raw (unrendered) value from
         template, as it will be rendered at send time (for mass mail, whatever
@@ -1599,7 +1645,7 @@ class MailComposeMessage(models.TransientModel):
             if self.composition_mode == 'comment' and not self.composition_batch:
                 res_ids = self._evaluate_res_ids()
                 rendering_res_ids = res_ids or [0]
-                self[composer_fname] = self.template_id._generate_template(
+                return self.template_id._generate_template(
                     rendering_res_ids,
                     {template_fname},
                     # monorecord comment -> ok to use suggested recipients
@@ -1608,5 +1654,5 @@ class MailComposeMessage(models.TransientModel):
                     ),
                 )[rendering_res_ids[0]][template_fname]
             else:
-                self[composer_fname] = self.template_id[template_fname]
+                return self.template_id[template_fname]
         return self[composer_fname]
