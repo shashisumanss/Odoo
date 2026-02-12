@@ -1,5 +1,5 @@
 import { expect, test } from "@odoo/hoot";
-import { queryAllTexts } from "@odoo/hoot-dom";
+import { queryAllTexts, animationFrame } from "@odoo/hoot-dom";
 import {
     clickSave,
     contains,
@@ -22,13 +22,18 @@ class Partner extends models.Model {
         ],
         default: "red",
     });
+    allowed_colors = fields.Json();
+
     product_color_id = fields.Integer({
         relation: "product",
         related: "product_id.color",
         default: 20,
     });
 
-    _records = [{ id: 1 }, { id: 2, product_id: 37, product_color_id: 6 }];
+    _records = [
+        { id: 1 },
+        { id: 2, allowed_colors: "['red']", product_id: 37, product_color_id: 6 },
+    ];
 }
 
 class Product extends models.Model {
@@ -36,10 +41,11 @@ class Product extends models.Model {
 
     name = fields.Char("name");
     color = fields.Integer("color");
+    icon = fields.Char("icon");
 
     _records = [
-        { id: 37, display_name: "xphone", name: "xphone", color: 6 },
-        { id: 41, display_name: "xpad", name: "xpad", color: 7 },
+        { id: 37, display_name: "xphone", name: "xphone", color: 6, icon: "fa-mobile" },
+        { id: 41, display_name: "xpad", name: "xpad", color: 7, icon: "fa-check" },
     ];
 }
 
@@ -55,10 +61,10 @@ test("BadgeSelectionField widget on a many2one in a new record", async () => {
     await mountView({
         resModel: "res.partner",
         type: "form",
-        arch: `<form><field name="product_id" widget="selection_badge"/></form>`,
+        arch: `<form><field name="product_id" widget="badges_many2one"/></form>`,
     });
 
-    expect(`div.o_field_selection_badge`).toHaveCount(1, {
+    expect(`div.o_field_badges_many2one`).toHaveCount(1, {
         message: "should have rendered outer div",
     });
     expect(`span.o_selection_badge`).toHaveCount(2, { message: "should have 2 possible choices" });
@@ -80,14 +86,14 @@ test("[Offline] BadgeSelectionField widget on a many2one", async () => {
         resModel: "res.partner",
         resId: 2,
         type: "form",
-        arch: `<form><field name="product_id" widget="selection_badge"/></form>`,
+        arch: `<form><field name="product_id" widget="badges_many2one"/></form>`,
     });
 
-    expect(`div.o_field_selection_badge`).toHaveCount(1, {
+    expect(`div.o_field_badges_many2one`).toHaveCount(1, {
         message: "should have rendered outer div",
     });
-    expect(`div.o_field_selection_badge span`).toHaveCount(1);
-    expect(queryAllTexts(`div.o_field_selection_badge span`)).toEqual(["xphone"]);
+    expect(`div.o_field_badges_many2one span`).toHaveCount(1);
+    expect(queryAllTexts(`div.o_field_badges_many2one span`)).toEqual(["xphone"]);
 });
 
 test("BadgeSelectionField widget on a selection in a new record", async () => {
@@ -97,10 +103,10 @@ test("BadgeSelectionField widget on a selection in a new record", async () => {
     await mountView({
         resModel: "res.partner",
         type: "form",
-        arch: `<form><field name="color" widget="selection_badge"/></form>`,
+        arch: `<form><field name="color" widget="badges_selection"/></form>`,
     });
 
-    expect(`div.o_field_selection_badge`).toHaveCount(1, {
+    expect(`div.o_field_badges_selection`).toHaveCount(1, {
         message: "should have rendered outer div",
     });
     expect("span.o_selection_badge").toHaveCount(2, { message: "should have 2 possible choices" });
@@ -117,7 +123,7 @@ test("BadgeSelectionField widget on a selection in a readonly mode", async () =>
     await mountView({
         resModel: "res.partner",
         type: "form",
-        arch: `<form><field name="color" widget="selection_badge" readonly="1"/></form>`,
+        arch: `<form><field name="color" widget="badges_selection" readonly="1"/></form>`,
     });
     expect(`div.o_readonly_modifier span`).toHaveCount(1, {
         message: "should have 1 possible value in readonly mode",
@@ -132,10 +138,10 @@ test("BadgeSelectionField widget on a selection unchecking selected value", asyn
     await mountView({
         type: "form",
         resModel: "res.partner",
-        arch: '<form><field name="color" widget="selection_badge"/></form>',
+        arch: '<form><field name="color" widget="badges_selection"/></form>',
     });
 
-    expect("div.o_field_selection_badge").toHaveCount(1, {
+    expect("div.o_field_badges_selection").toHaveCount(1, {
         message: "should have rendered outer div",
     });
     expect("span.o_selection_badge").toHaveCount(2, { message: "should have 2 possible choices" });
@@ -164,10 +170,10 @@ test("BadgeSelectionField widget on a selection unchecking selected value (requi
     await mountView({
         type: "form",
         resModel: "res.partner",
-        arch: '<form><field name="color" widget="selection_badge"/></form>',
+        arch: '<form><field name="color" widget="badges_selection"/></form>',
     });
 
-    expect("div.o_field_selection_badge").toHaveCount(1, {
+    expect("div.o_field_badges_selection").toHaveCount(1, {
         message: "should have rendered outer div",
     });
     expect("span.o_selection_badge").toHaveCount(2, { message: "should have 2 possible choices" });
@@ -187,82 +193,105 @@ test("BadgeSelectionField widget on a selection unchecking selected value (requi
     });
 });
 
-test("BadgeSelectionField widget in list with the color_field option", async () => {
-    await mountView({
-        resModel: "res.partner",
-        type: "list",
-        arch: `
-            <list editable="top">
-                <field name="product_color_id" invisible="1"/>
-                <field name="product_id" widget="selection_badge" options="{'color_field': 'product_color_id'}"/>
-            </list>
-        `,
+test("BadgeSelectionField: verify icons are fetched via search_read and displayed", async () => {
+    onRpc("product", "search_read", ({ kwargs }) => {
+        expect.step("search_read_triggered");
+        expect(kwargs.fields).toInclude("icon");
     });
 
-    // Ensure that the correct o_badge_color is used.
-    expect(`.o_field_selection_badge[name="product_id"] .o_badge_color_6`).toHaveCount(1);
-    expect(`.o_field_selection_badge[name="product_id"] .o_badge_color_7`).toHaveCount(0);
-    expect(`div.o_field_selection_badge span:contains(xphone)`).toHaveCount(1);
-    expect(`div.o_field_selection_badge span:contains(xpad)`).toHaveCount(0);
+    await mountView({
+        resModel: "res.partner",
+        type: "form",
+        arch: `
+            <form>
+                <field name="product_id" widget="badges_many2one" options="{'related_icon_field': 'icon'}"/>
+            </form>`,
+    });
 
-    // Open the M2O selection.
-    await contains(`.o_field_selection_badge[name="product_id"] .o_badge_color_6`).click();
+    // Check if icons are rendered
+    expect("span.o_selection_badge:eq(0) span.fa-mobile").toHaveCount(1);
+    expect("span.o_selection_badge:eq(1) span.fa-check").toHaveCount(1);
 
-    // Ensure that the 'badge' display is used.
-    expect("span.btn-secondary.badge").toHaveCount(2);
-    expect(`span.btn-secondary.active:contains(xphone)`).toHaveCount(1);
-    expect(`span.btn-secondary.active:contains(xpad)`).toHaveCount(0);
-
-    // Select the second product.
-    await contains(`span.btn-secondary:contains(xpad)`).click();
-
-    expect(`span.btn-secondary.active:contains(xphone)`).toHaveCount(0);
-    expect(`span.btn-secondary.active:contains(xpad)`).toHaveCount(1);
-
-    // Save changes.
-    await contains(".o_list_button_save").click();
-
-    expect(`.o_field_selection_badge[name="product_id"] .o_badge_color_6`).toHaveCount(0);
-    expect(`.o_field_selection_badge[name="product_id"] .o_badge_color_7`).toHaveCount(1);
-    expect(`div.o_field_selection_badge span:contains(xphone)`).toHaveCount(0);
-    expect(`div.o_field_selection_badge span:contains(xpad)`).toHaveCount(1);
+    expect.verifySteps(["search_read_triggered"]);
 });
 
-test("BadgeSelectionField widget in list without the color_field option", async () => {
+test("BadgeSelectionField: selection type with icon_mapping", async () => {
     await mountView({
         resModel: "res.partner",
-        type: "list",
+        type: "form",
         arch: `
-            <list editable="top">
-                <field name="id"/>
-                <field name="product_id" widget="selection_badge"/>
-            </list>
-        `,
+            <form>
+                <field name="color" widget="badges_selection" options="{
+                    'icon_mapping': {'black': 'fa-moon-o', 'red': 'fa-sun-o'}
+                }"/>
+            </form>`,
     });
 
-    // Ensure that the 'btn btn-secondary' display is used instead of the 'o_badge_color' one.
-    expect(`div.o_field_selection_badge span.btn-secondary`).toHaveCount(1);
-    expect(`div.o_field_selection_badge span.btn-secondary:contains(xphone)`).toHaveCount(1);
-    expect(`div.o_field_selection_badge span.btn-secondary:contains(xpad)`).toHaveCount(0);
+    // 'black' should use the mapping
+    expect("span.o_selection_badge:contains(Black) span.fa-moon-o").toHaveCount(1);
+    // 'red' should use the mapping
+    expect("span.o_selection_badge:contains(Red) span.fa-sun-o").toHaveCount(1);
+});
 
-    // Open the M2O selection.
-    await contains(`div.o_field_selection_badge span:contains(xphone)`).click();
+test("BadgeSelectionField: switching to SelectMenu when badgeLimit is exceeded", async () => {
+    await mountView({
+        resModel: "res.partner",
+        type: "form",
+        arch: `
+            <form>
+                <field id="color" name="color" widget="badges_selection" options="{'badgeLimit': 1}"/>
+            </form>`,
+    });
 
-    // Ensure that the 'badge' display is used.
-    expect("span.btn-secondary.badge").toHaveCount(2);
-    expect(`span.btn-secondary.active:contains(xphone)`).toHaveCount(1);
-    expect(`span.btn-secondary.active:contains(xpad)`).toHaveCount(0);
+    // Since Partner.color has 2 options and badgeLimit is 1, it should show a dropdown
+    expect(".o_select_menu").toHaveCount(1, {
+        message: "Should render SelectMenu instead of badges",
+    });
+    expect("span.o_selection_badge").toHaveCount(0, {
+        message: "Should not render individual badges",
+    });
 
-    // Select the second product.
-    await contains(`span.btn-secondary:contains(xpad)`).click();
+    // Open dropdown and check values
+    await contains(".o_select_menu input").click();
+    await animationFrame();
+    expect(".o-dropdown-item").toHaveCount(2);
+});
 
-    expect(`span.btn-secondary.active:contains(xphone)`).toHaveCount(0);
-    expect(`span.btn-secondary.active:contains(xpad)`).toHaveCount(1);
+test("BadgeSelectionField: verify options are filtered via the allowed_selection_field option", async () => {
+    await mountView({
+        resModel: "res.partner",
+        resId: 2,
+        type: "form",
+        arch: `
+                <form>
+                    <field name="allowed_colors" invisible="1"/>
+                    <field name="color" widget="badges_selection" 
+                        options="{'allowed_selection_field': 'allowed_colors'}"
+                    />
+                </form>`,
+    });
 
-    // Save changes.
-    await contains(".o_list_button_save").click();
+    // Verify only the filtered option is rendered
+    expect("span.o_selection_badge:contains(Red)").toHaveCount(1);
+    // Verify that the total number of badges is ONLY 1
+    expect("span.o_selection_badge").toHaveCount(1);
+});
 
-    expect(`div.o_field_selection_badge span.btn-secondary`).toHaveCount(1);
-    expect(`div.o_field_selection_badge span.btn-secondary:contains(xphone)`).toHaveCount(0);
-    expect(`div.o_field_selection_badge span.btn-secondary:contains(xpad)`).toHaveCount(1);
+test("[Offline] BadgeSelectionField: verify badges are displayed in offline mode", async () => {
+    onRpc("product", "search_read", () => {
+        throw new Response("", { status: 502 });
+    });
+    await mountView({
+        resModel: "res.partner",
+        resId: 2,
+        type: "form",
+        arch: `
+                <form>
+                    <field name="product_id" widget="badges_many2one"/>
+                </form>`,
+    });
+
+    // Verify the field doesn't crash and displays the fallback name
+    expect("span.o_selection_badge").toHaveCount(2);
+    expect("span.o_selection_badge:contains(xphone)").toHaveCount(1);
 });

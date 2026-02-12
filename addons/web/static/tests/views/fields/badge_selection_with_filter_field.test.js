@@ -62,7 +62,7 @@ test("badge selection field with filter, empty list", async () => {
         arch: /* xml */ `
             <form>
                 <field name="allowed_colors" invisible="1"/>
-                <field name="color" widget="selection_badge_with_filter"
+                <field name="color" widget="badges_selection"
                     options="{'allowed_selection_field': 'allowed_colors'}"/>
             </form>
         `,
@@ -80,7 +80,7 @@ test("badge selection field with filter, single choice", async () => {
         arch: /* xml */ `
             <form>
                 <field name="allowed_colors" invisible="1"/>
-                <field name="color" widget="selection_badge_with_filter"
+                <field name="color" widget="badges_selection"
                     options="{'allowed_selection_field': 'allowed_colors'}"/>
             </form>
         `,
@@ -101,7 +101,7 @@ test("badge selection field with filter, all choices", async () => {
         arch: /* xml */ `
             <form>
                 <field name="allowed_colors" invisible="1"/>
-                <field name="color" widget="selection_badge_with_filter"
+                <field name="color" widget="badges_selection"
                     options="{'allowed_selection_field': 'allowed_colors'}"/>
             </form>
         `,
@@ -123,7 +123,7 @@ test("badge selection field with filter, synchronize with other field", async ()
                 <group>
                     <field name="is_raining_outside"/>
                     <field name="allowed_moods" invisible="1"/>
-                    <field name="mood" widget="selection_badge_with_filter"
+                    <field name="mood" widget="badges_selection"
                         options="{'allowed_selection_field': 'allowed_moods'}"/>
                 </group>
             </form>
@@ -164,9 +164,9 @@ test("badge selection field with filter, cross badge synchronization", async () 
                 <group>
                     <field name="allowed_moods"/>
                     <field name="allowed_colors"/>
-                    <field name="mood" widget="selection_badge_with_filter" 
+                    <field name="mood" widget="badges_selection" 
                         options="{'allowed_selection_field': 'allowed_moods'}"/>
-                    <field name="color" widget="selection_badge_with_filter"
+                    <field name="color" widget="badges_selection"
                         options="{'allowed_selection_field': 'allowed_colors'}"/>
                 </group>
             </form>
