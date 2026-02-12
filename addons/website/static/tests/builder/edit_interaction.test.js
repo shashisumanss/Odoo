@@ -12,6 +12,8 @@ import { waitFor } from "@odoo/hoot-dom";
 import { xml } from "@odoo/owl";
 import { BuilderAction } from "@html_builder/core/builder_action";
 import { confirmAddSnippet, waitForEndOfOperation } from "@html_builder/../tests/helpers";
+import { registry } from "@web/core/registry";
+import { Interaction } from "@web/public/interaction";
 
 defineWebsiteModels();
 
@@ -32,6 +34,47 @@ test("dropping a new snippet starts its interaction", async () => {
     await confirmAddSnippet("s_title");
     await waitForEndOfOperation();
     expect.verifySteps(["refresh"]);
+});
+
+test.debug("makeButtonHandler doesn't add useless loading effect mutations", async () => {
+    class Test extends Interaction {
+        static selector = ".test";
+        dynamicContent = {
+            button: {
+                "t-on-click": this.locked(this.onClickLong, true),
+            },
+        };
+        async onClickLong() {
+            await new Promise((resolve) => setTimeout(resolve, 5000));
+        }
+    }
+    registry.category("public.interactions").add(Test.name, Test);
+    // await startInteraction(Test, TemplateTestDoubleButton);
+    // expect(queryFirst("span")).toBe(null);
+    // await click("button");
+    // await advanceTime(500);
+    // expect(queryFirst("span")).not.toBe(null);
+
+    const { openBuilderSidebar } = await setupWebsiteBuilder(`
+    <div class="test">
+        <button>button1</button>
+        <button>button2</button>
+    </div>`, { openEditor: false });
+    patchWithCleanup(EditInteractionPlugin.prototype, {
+        setup() {
+            super.setup();
+            this.websiteEditService.refresh = () => expect.step("refresh");
+        },
+    });
+    await openBuilderSidebar();
+    await waitFor(".o-website-builder_sidebar.o_builder_sidebar_open");
+    // expect.verifySteps(["refresh"]);
+    // await contains(
+    //     `.o-snippets-menu #snippet_groups .o_snippet[data-snippet-group='text'] .o_snippet_thumbnail_area`
+    // ).click();
+    // await confirmAddSnippet("s_title");
+    // await waitForEndOfOperation();
+    // expect.verifySteps(["refresh"]);
 });
 
 test("ensure order of operations when hovering an option", async () => {
