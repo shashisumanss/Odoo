@@ -3,6 +3,7 @@ import {
     insertSnippet,
     goBackToBlocks,
     registerWebsitePreviewTour,
+    unfoldOptionsGroup,
 } from "@website/js/tours/tour_utils";
 
 const snippets = [
@@ -99,6 +100,7 @@ registerWebsitePreviewTour(
             run: "click",
         },
         checkScrollbar(true),
+        ...unfoldOptionsGroup("Popup"),
         toggleBackdrop("Popup"), // show Popup backdrop
         {
             content: "Close the Popup that has now backdrop.",

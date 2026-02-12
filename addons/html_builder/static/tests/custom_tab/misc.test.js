@@ -2,6 +2,7 @@ import {
     addBuilderAction,
     addBuilderOption,
     setupHTMLBuilder,
+    unfoldAllOptionsGroups,
 } from "@html_builder/../tests/helpers";
 import { Builder } from "@html_builder/builder";
 import { BuilderAction } from "@html_builder/core/builder_action";
@@ -149,6 +150,11 @@ test("basic multi options containers", async () => {
     );
     await setupHTMLBuilder(`<div class="main"><p class="test-options-target a">b</p></div>`);
     await contains(":iframe .test-options-target").click();
+    expect(".options-container-header i.fa-caret-right").toHaveCount(1);
+    expect(".options-container-header i.fa-caret-down").toHaveCount(1);
+    await unfoldAllOptionsGroups();
+    expect(".options-container-header i.fa-caret-right").toHaveCount(0);
+    expect(".options-container-header i.fa-caret-down").toHaveCount(2);
     expect(".options-container").toHaveCount(2);
     expect(queryAllTexts(".options-container:first .we-bg-options-container > div > div")).toEqual([
         "Row 3",
@@ -171,6 +177,7 @@ test("option that matches several elements", async () => {
 
     await setupHTMLBuilder(`<div class="a"><div class="a test-target">b</div></div>`);
     await contains(":iframe .test-target").click();
+    await unfoldAllOptionsGroups();
     expect(".options-container:not(.d-none)").toHaveCount(2);
     expect(queryAllTexts(".options-container:not(.d-none)")).toEqual([
         "Block\nRow\nTest",
@@ -250,9 +257,11 @@ test("hide empty OptionContainer and display OptionContainer with content", asyn
     );
 
     await contains(":iframe .parent-target > div").click();
+    await unfoldAllOptionsGroups();
     expect(".options-container:not(.d-none)").toHaveCount(1);
 
     await contains("[data-class-action='my-custom-class']").click();
+    await unfoldAllOptionsGroups();
     expect(".options-container:not(.d-none)").toHaveCount(2);
 });
 
@@ -282,9 +291,11 @@ test("hide empty OptionContainer and display OptionContainer with content (with 
         `<div class="parent-target"><div><div class="child-target">b</div></div></div>`
     );
     await contains(":iframe .parent-target > div").click();
+    await unfoldAllOptionsGroups();
     expect(".options-container:not(.d-none)").toHaveCount(1);
 
     await contains("[data-class-action='my-custom-class']").click();
+    await unfoldAllOptionsGroups();
     expect(".options-container:not(.d-none)").toHaveCount(2);
     expect(".options-container:not(.d-none):nth-child(2)").toHaveText("Block\nRow 2\nTest");
 });
@@ -315,9 +326,11 @@ test("hide empty OptionContainer and display OptionContainer with content (with 
         `<div class="parent-target"><div><div class="child-target">b</div></div></div>`
     );
     await contains(":iframe .parent-target > div").click();
+    await unfoldAllOptionsGroups();
     expect(".options-container:not(.d-none)").toHaveCount(1);
 
     await contains("[data-class-action='my-custom-class']").click();
+    await unfoldAllOptionsGroups();
     expect(".options-container:not(.d-none)").toHaveCount(2);
     expect(".options-container:not(.d-none):nth-child(2)").toHaveText("Block\nRow 2\nTest");
 });
@@ -406,9 +419,11 @@ test("hide/display option base on selector", async () => {
 
     await setupHTMLBuilder(`<div class="parent-target"><div class="child-target">b</div></div>`);
     await contains(":iframe .parent-target").click();
+    await unfoldAllOptionsGroups();
     expect("[data-class-action='test']").not.toHaveCount();
 
     await contains("[data-class-action='my-custom-class']").click();
+    await unfoldAllOptionsGroups();
     expect("[data-class-action='test']").toBeVisible();
 });
 
@@ -446,11 +461,13 @@ test("hide/display option container base on selector", async () => {
             </div>
         </div>`);
     await contains(":iframe .sub-child-target").click();
+    await unfoldAllOptionsGroups();
     expect("[data-class-action='test']").not.toHaveCount();
     const selectorRowLabel = ".options-container .hb-row:not(.d-none) .hb-row-label";
     expect(queryAllTexts(selectorRowLabel)).toEqual(["Row 1", "Row 3"]);
 
     await contains("[data-class-action='my-custom-class']").click();
+    await unfoldAllOptionsGroups();
     expect("[data-class-action='test']").toBeVisible();
     expect(queryAllTexts(selectorRowLabel)).toEqual(["Row 1", "Row 2", "Row 3"]);
 });
