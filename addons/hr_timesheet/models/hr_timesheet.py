@@ -241,7 +241,16 @@ class AccountAnalyticLine(models.Model):
                 # It is not a timesheet
                 if self.env.context.get('timesheet_allow_no_project'):
                     vals['name'] = vals.get('name') or '/'
-                continue
+                    # We need a company to set the employee, even on draft timesheets
+                    if not vals.get('company_id'):
+                        vals['company_id'] = self.env.company.id
+                else:
+                    # Not a timesheet and no context to allow no project -> set up vals so they trigger access rules
+                    vals['name'] = vals.get('name') or '/'
+                    if not vals.get('company_id'):
+                        vals['company_id'] = self.env.company.id
+                    vals['employee_id'] = False
+                    continue
             elif task:
                 if not task.project_id:
                     raise ValidationError(_('Timesheets cannot be created on a private task.'))
@@ -293,7 +302,7 @@ class AccountAnalyticLine(models.Model):
         # 4/ Put valid employee_id in each vals
         error_msg = _('Timesheets must be created with an active employee in the selected companies.')
         for vals in vals_list:
-            if not vals.get('project_id'):
+            if not vals.get('project_id') and not self.env.context.get('timesheet_allow_no_project'):
                 continue
             employee_in_id = vals.get('employee_id', self.env.context.get('default_employee_id', False))
             if employee_in_id:
@@ -453,6 +462,8 @@ class AccountAnalyticLine(models.Model):
         # (re)compute the amount (depending on unit_amount, employee_id for the cost, and account_id for currency)
         if any(field_name in values for field_name in ['unit_amount', 'employee_id', 'account_id']):
             for timesheet in sudo_self:
+                if not timesheet.project_id and not timesheet.account_id:
+                    continue
                 if not timesheet.account_id.active:
                     project_plan, _other_plans = self.env['account.analytic.plan']._get_all_plans()
                     raise ValidationError(_(
