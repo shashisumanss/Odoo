@@ -1,4 +1,5 @@
 from odoo import models
+from odoo.fields import Domain
 
 
 class StockValuationReport(models.AbstractModel):
@@ -18,12 +19,12 @@ class StockValuationReport(models.AbstractModel):
             domain += [('product_id.categ_id', '=', product_category.id)]
         if date:
             domain += [('order_id.date_order', '<=', date)]
-        sale_order_lines = self.env['sale.order.line'].search(domain)
+        sale_order_lines = self.env['sale.order.line'].search_fetch(domain, ['order_id'])
         sale_orders = sale_order_lines.order_id
         not_invoiced_delivered_lines = []
         total = 0
         for order in sale_orders:
-            order_lines = sale_order_lines.filtered(lambda sol: sol.order_id == order)
+            order_lines = self.env['sale.order.line'].search_fetch(Domain.AND((domain, [('order_id', '=', order.id)])), ['order_id'])
             value = 0
             for order_line in order_lines:
                 confirmed_invoice_lines = order_line.invoice_lines.filtered(
