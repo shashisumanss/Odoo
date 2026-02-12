@@ -542,20 +542,19 @@ class MailThread(models.AbstractModel):
             return
         self.env.cr.precommit.add(self._track_finalize)
         initial_values = self.env.cr.precommit.data.setdefault(f'mail.tracking.{self._name}', {})
-        for record in self:
-            if not record.id:
-                continue
-            values = initial_values.setdefault(record.id, {})
-            if values is not None:
+        for record in self.filtered(lambda r: r.id):
+            record_values = initial_values.setdefault(record.id, {})
+            if record_values is not None:
                 for fname in fnames:
-                    value = (
-                        # get the properties definition with the value
-                        # (not just the dict with the value)
-                        field.convert_to_read(record[fname], record)
-                        if (field := record._fields[fname]).type == 'properties'
-                        else record[fname]
-                    )
-                    values.setdefault(fname, value)
+                    record_values.setdefault(fname, record._track_convert_value(fname, record[fname]))
+
+    def _track_convert_value(self, fname, value):
+        # get the properties definition with the value
+        # (not just the dict with the value)
+        self.ensure_one()
+        if (field := self._fields[fname]).type == 'properties':
+            return field.convert_to_read(value, self)
+        return value
 
     def _track_discard(self):
         """ Prevent any tracking of fields on ``self``. """
@@ -580,13 +579,19 @@ class MailThread(models.AbstractModel):
         ids = [id_ for id_, vals in initial_values.items() if vals]
         if not ids:
             return
-        records = self.browse(ids).sudo()
         fnames = self._track_get_fields()
-        context = clean_context(self.env.context)
-        tracking = records.with_context(context)._message_track(fnames, initial_values)
-        for record in records:
-            changes, _tracking_value_ids = tracking.get(record.id, (None, None))
-            record._message_track_post_template(changes)
+
+        # Clean the context to get rid of residual default_* keys that could
+        # cause issues afterward during the mail.message generation. Example:
+        # 'default_parent_id' would refer to the parent_id of the current
+        # record that was used during its creation, but could refer to wrong
+        # parent message id, leading to a traceback or a wrongly referenced
+        # record
+        records_su = self.with_context(clean_context(self.env.context)).browse(ids).sudo()._fallback_lang()
+        tracking = records_su._message_track(fnames, initial_values)
+        for record_su in records_su:
+            changes, _tracking_value_ids = tracking.get(record_su.id, (None, None))
+            record_su._message_track_post_template(changes)
 
     def _track_set_author(self, author):
         """ Set the author of the tracking message. """
@@ -638,17 +643,17 @@ class MailThread(models.AbstractModel):
 
         return model_fields and set(self.fields_get(model_fields, attributes=()))
 
-    def _track_subtype(self, initial_values):
-        """ Give the subtypes triggered by the changes on the record according
+    def _track_subtype(self, init_values: dict):
+        """ Give the subtype triggered by the changes on the record according
         to values that have been updated.
 
-        :param dict initial_values: original values of the record; only modified
+        :param dict init_values: original values of the record; only modified
           fields are present in the dict
 
-        :returns: a subtype browse record or False if no subtype is triggered
+        :returns: subtype record (may be void for pure logs)
         """
         self.ensure_one()
-        return False
+        return self.env['mail.message.subtype']
 
     def _message_track(self, fields_iter, initial_values_dict):
         """ Track updated values. Comparing the initial and current values of
