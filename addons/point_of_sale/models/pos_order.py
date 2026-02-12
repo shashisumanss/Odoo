@@ -1051,12 +1051,101 @@ class PosOrder(models.Model):
             line.filtered(lambda l: not l.reconciled).reconcile()
 
     def action_pos_order_invoice(self):
+<<<<<<< c54fd5bf2f0109f8256772b2c7329931901c448f
         self.ensure_one()
         if not (move := self.account_move):
             self.write({'to_invoice': True})
             if self.company_id.anglo_saxon_accounting and self.session_id.update_stock_at_closing and self.session_id.state != 'closed':
                 self._create_order_picking()
             move = self._generate_pos_order_invoice()
+||||||| 5b5edd59c601cf5fe2f16ceb6fc81da20b5aa115
+        if len(self.company_id) > 1:
+            raise UserError(_("You cannot invoice orders belonging to different companies."))
+        self.write({'to_invoice': True})
+        if self.company_id.anglo_saxon_accounting and self.session_id.update_stock_at_closing and self.session_id.state != 'closed':
+            self._create_order_picking()
+        return self._generate_pos_order_invoice()
+
+    def _get_invoice_post_context(self):
+        return {"skip_invoice_sync": True}
+
+    def _generate_pos_order_invoice(self):
+        moves = self.env['account.move']
+
+        for order in self:
+            # Force company for all SUPERUSER_ID action
+            if order.account_move:
+                moves += order.account_move
+                continue
+
+            if not order.partner_id:
+                raise UserError(_('Please provide a partner for the sale.'))
+
+            move_vals = order._prepare_invoice_vals()
+            new_move = order._create_invoice(move_vals)
+
+            order.state = 'invoiced'
+            new_move.sudo().with_company(order.company_id).with_context(**order._get_invoice_post_context())._post()
+
+            moves += new_move
+            payment_moves = order._apply_invoice_payments(order.session_id.state == 'closed')
+
+            # Send and Print
+            if self.env.context.get('generate_pdf', True):
+                new_move.with_context(skip_invoice_sync=True)._generate_and_send()
+
+            if order.session_id.state == 'closed':  # If the session isn't closed this isn't needed.
+                # If a client requires the invoice later, we need to revers the amount from the closing entry, by making a new entry for that.
+                order._create_misc_reversal_move(payment_moves)
+
+        if not moves:
+            return {}
+
+=======
+        if len(self.company_id) > 1:
+            raise UserError(_("You cannot invoice orders belonging to different companies."))
+        is_picking_created = self._should_create_picking_real_time()
+        self.write({'to_invoice': True})
+        if not is_picking_created and self._should_create_picking_real_time() and self.session_id.state != 'closed':
+            self._create_order_picking()
+        return self._generate_pos_order_invoice()
+
+    def _get_invoice_post_context(self):
+        return {"skip_invoice_sync": True}
+
+    def _generate_pos_order_invoice(self):
+        moves = self.env['account.move']
+
+        for order in self:
+            # Force company for all SUPERUSER_ID action
+            if order.account_move:
+                moves += order.account_move
+                continue
+
+            if not order.partner_id:
+                raise UserError(_('Please provide a partner for the sale.'))
+
+            move_vals = order._prepare_invoice_vals()
+            new_move = order._create_invoice(move_vals)
+
+            order.state = 'invoiced'
+            new_move.sudo().with_company(order.company_id).with_context(**order._get_invoice_post_context())._post()
+
+            moves += new_move
+            payment_moves = order._apply_invoice_payments(order.session_id.state == 'closed')
+
+            # Send and Print
+            if self.env.context.get('generate_pdf', True):
+                new_move.with_context(skip_invoice_sync=True)._generate_and_send()
+
+            if order.session_id.state == 'closed':  # If the session isn't closed this isn't needed.
+                # If a client requires the invoice later, we need to revers the amount from the closing entry, by making a new entry for that.
+                order._create_misc_reversal_move(payment_moves)
+
+        if not moves:
+            return {}
+
+>>>>>>> 8d1a1ae7678c0bc4b41562e8238023a8e134f081
         return {
             'name': _('Customer Invoice'),
             'view_mode': 'form',
@@ -1210,7 +1299,10 @@ class PosOrder(models.Model):
         return self.env['pos.order.line'].browse(refunded_orderline_ids).mapped('order_id')
 
     def _should_create_picking_real_time(self):
-        return not self.session_id.update_stock_at_closing or (self.company_id.anglo_saxon_accounting and self.to_invoice)
+        return not self.session_id.update_stock_at_closing or self._force_create_picking_real_time()
+
+    def _force_create_picking_real_time(self):
+        return self.company_id.anglo_saxon_accounting and self.to_invoice
 
     def _create_order_picking(self):
         self.ensure_one()
