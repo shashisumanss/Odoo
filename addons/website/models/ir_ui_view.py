@@ -273,7 +273,7 @@ class View(models.Model):
         # website_id. (It will then always fallback on a website, this
         # method should never be called in a generic context, even for
         # tests)
-        current_website = self.env['website'].get_current_website()
+        current_website = self.env['website'].get_current_website(fallback=False)
         return super(View, self.with_context(
             website_id=current_website.id
         )).get_related_views(key, bundles=bundles).with_context(
