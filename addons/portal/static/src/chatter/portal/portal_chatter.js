@@ -16,6 +16,7 @@ export class PortalChatter extends Component {
         useSubEnv({
             displayRating: this.props.displayRating,
             inFrontendPortalChatter: true,
+            inPortal: true,
         });
         this.overlayService = useService("overlay");
         this.store = useService("mail.store");

@@ -15,6 +15,7 @@ patch(Chatter.prototype, {
             // 'inFrontendPortalChatter' is specific to the frontend portal chatters 
             // and should not be set to 'true' in the project sharing chatter environment.
             projectSharingId: this.props.projectSharingId,
+            inPortal: true,
         });
     },
 

@@ -121,7 +121,7 @@ export class Thread extends Component {
                     this.smoothScrollingDeferred,
                 ]);
                 if (this.loadOlderState.isVisible) {
-                    toRaw(this.props.thread).fetchMoreMessages();
+                    toRaw(this.props.thread).fetchMoreMessages({ env: this.env });
                 }
             },
             { ready: false }
@@ -134,7 +134,7 @@ export class Thread extends Component {
                     this.smoothScrollingDeferred,
                 ]);
                 if (this.loadNewerState.isVisible) {
-                    toRaw(this.props.thread).fetchMoreMessages("newer");
+                    toRaw(this.props.thread).fetchMoreMessages({ epoch: "newer", env: this.env });
                 }
             },
             { ready: false }
@@ -466,7 +466,7 @@ export class Thread extends Component {
     }
 
     fetchMessages() {
-        toRaw(this.props.thread).fetchNewMessages();
+        toRaw(this.props.thread).fetchNewMessages({ env: this.env });
     }
 
     get viewportEl() {
@@ -491,7 +491,7 @@ export class Thread extends Component {
     }
 
     onClickLoadOlder() {
-        this.props.thread.fetchMoreMessages();
+        this.props.thread.fetchMoreMessages({ env: this.env });
     }
 
     async onClickPreferences() {

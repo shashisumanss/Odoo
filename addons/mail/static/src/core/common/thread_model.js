@@ -390,7 +390,7 @@ export class Thread extends Record {
     }
 
     /** @param {{after: Number, before: Number}} */
-    async fetchMessages({ after, around, before } = {}) {
+    async fetchMessages({ after, around, before, env } = {}) {
         this.status = "loading";
         if (!["mail.box", "discuss.channel"].includes(this.model) && !this.id) {
             this.isLoaded = true;
@@ -398,7 +398,7 @@ export class Thread extends Record {
         }
         let res;
         try {
-            res = await this.fetchMessagesData({ after, around, before });
+            res = await this.fetchMessagesData({ after, around, before, env });
             this.hasLoadingFailedError = undefined;
             this.hasLoadingFailed = false;
         } catch (e) {
@@ -416,10 +416,10 @@ export class Thread extends Record {
     }
 
     /** @param {{after: Number, before: Number}} */
-    async fetchMessagesData({ after, around, before } = {}) {
+    async fetchMessagesData({ after, around, before, env } = {}) {
         // ordered messages received: newest to oldest
         return await rpc(this.getFetchRoute(), {
-            ...this.getFetchParams(),
+            ...this.getFetchParams({ env }),
             fetch_params: {
                 limit:
                     !around && around !== 0 ? this.store.FETCH_LIMIT : this.store.FETCH_LIMIT * 2,
@@ -427,11 +427,12 @@ export class Thread extends Record {
                 around,
                 before,
             },
+            ...this.rpcParams,
         });
     }
 
     /** @param {"older"|"newer"} epoch */
-    async fetchMoreMessages(epoch = "older") {
+    async fetchMoreMessages({ epoch = "older", env } = {}) {
         if (
             this.status === "loading" ||
             (epoch === "older" && !this.loadOlder) ||
@@ -443,7 +444,7 @@ export class Thread extends Record {
         const after = epoch === "newer" ? this.newestPersistentMessage?.id : undefined;
         let fetched = [];
         try {
-            fetched = await this.fetchMessages({ after, before });
+            fetched = await this.fetchMessages({ after, before, env });
         } catch {
             return;
         }
@@ -490,7 +491,7 @@ export class Thread extends Record {
         return this.store.self_user?.partner_id || this.store.self_guest;
     }
 
-    async fetchNewMessages() {
+    async fetchNewMessages({ env } = {}) {
         if (
             this.status === "loading" ||
             (this.isLoaded && ["discuss.channel", "mail.box"].includes(this.model))
@@ -500,7 +501,7 @@ export class Thread extends Record {
         const after = this.isLoaded ? this.newestPersistentMessage?.id : undefined;
         let fetched = [];
         try {
-            fetched = await this.fetchMessages({ after });
+            fetched = await this.fetchMessages({ after, env });
         } catch {
             return;
         }
@@ -539,7 +540,7 @@ export class Thread extends Record {
         });
     }
 
-    getFetchParams() {
+    getFetchParams({ env } = {}) {
         if (this.channel) {
             return { channel_id: this.id };
         }
@@ -566,10 +567,6 @@ export class Thread extends Record {
         if (this.model === "mail.box" && this.id === "history") {
             return `/mail/history/messages`;
         }
-        return this.fetchRouteChatter;
-    }
-
-    get fetchRouteChatter() {
         return "/mail/thread/messages";
     }
 

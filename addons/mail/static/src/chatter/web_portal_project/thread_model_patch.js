@@ -3,9 +3,9 @@ import { patch } from "@web/core/utils/patch";
 
 patch(Thread.prototype, {
     /** @param {string[]} requestList */
-    async fetchThreadData(requestList) {
+    async fetchThreadData({ requestList, env = {} }) {
         if (requestList.includes("messages")) {
-            this.fetchNewMessages();
+            this.fetchNewMessages({ env });
         }
         await this.store.fetchStoreData("mail.thread", {
             access_params: this.rpcParams,
