@@ -5,8 +5,11 @@
             <t t-foreach="this.currentField.records.slice(0, props.nbRecordsShown)" t-as="record" t-key="record.id">
                 <button class="btn btn-link p-0"
                         t-on-click="() => this.openFormAndDiscard(record.resId)"
-                        t-att-data-hotkey="`shift+${record_index + 1}`"
-                        t-out="record.data.display_name"/>
+                        t-att-data-hotkey="`shift+${record_index + 1}`">
+                    <t t-if="record.data.ref" t-out="record.data.ref"/>
+                    <t t-elif="record.data.name" t-out="record.data.name"/>
+                    <t t-else="">Draft</t>
+                </button>
                 <span t-if="!record_last" class="pe-1">,</span>
             </t>
             <t t-if="this.currentField.count gt props.nbRecordsShown">
