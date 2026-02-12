@@ -255,11 +255,11 @@ class Application:
                 current_thread.url = httprequest.url
 
                 if self.get_static_file(httprequest.path):
-                    response = request._serve_static()
+                    response = serve_static(request)
                 elif request.db:
                     try:
                         with request._get_profiler_context_manager():
-                            response = request._serve_db()
+                            response = serve_db(request)
                     except RegistryError as e:
                         _logger.warning("Database or registry unusable, trying without", exc_info=e.__cause__)
                         # TODO: move those bits in a dedicated function
@@ -273,9 +273,9 @@ class Application:
                             args_nodb = request.httprequest.args.copy()
                             args_nodb.pop('db', None)
                             request.reroute(httprequest.path, url_encode(args_nodb))
-                        response = request._serve_nodb()
+                        response = serve_nodb(request)
                 else:
-                    response = request._serve_nodb()
+                    response = serve_nodb(request)
                 return response(environ, start_response)
 
             except Exception as exc:
@@ -317,4 +317,5 @@ from .requestlib import (
     request,
 )
 from .routing_map import ROUTING_KEYS, _generate_routing_rules
+from .serving import serve_db, serve_nodb, serve_static
 from .session import SessionExpiredException, SessionStore, logout
