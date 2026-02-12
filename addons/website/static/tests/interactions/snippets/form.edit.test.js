@@ -1,6 +1,6 @@
 import { describe, expect, test } from "@odoo/hoot";
 import { setupInteractionWhiteList, startInteractions } from "@web/../tests/public/helpers";
-import { onRpc } from "@web/../tests/web_test_helpers";
+import { onRpc, patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { switchToEditMode } from "../../helpers";
 import { formSelectXml } from "@website/../tests/interactions/snippets/helpers";
 
@@ -86,7 +86,9 @@ test("form is NOT prefilled in translate mode", async () => {
 test("should show 'other option' input field in edit mode by default when enabled 'Add other' option", async () => {
     setupUser();
     const { core } = await startInteractions(formSelectXml);
+    patchWithCleanup(console, { error: expect.step });
     await switchToEditMode(core);
+    expect.verifySteps([`Plugin "builderOverlay" not found.`]);
     expect(core.interactions).toHaveLength(1);
     expect(".o_other_input").toBeDisplayed();
     expect(".o_other_input").toHaveAttribute("placeholder", "Other option...");

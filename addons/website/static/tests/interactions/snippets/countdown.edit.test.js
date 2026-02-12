@@ -1,7 +1,7 @@
-import { describe, expect, test } from "@odoo/hoot";
+import { describe, expect, test, tick } from "@odoo/hoot";
 import { setupInteractionWhiteList, startInteractions } from "@web/../tests/public/helpers";
+import { patchWithCleanup } from "@web/../tests/web_test_helpers";
 import { switchToEditMode } from "../../helpers";
-import { tick } from "@odoo/hoot-dom";
 
 describe.current.tags("interaction_dev");
 setupInteractionWhiteList("website.countdown");
@@ -63,7 +63,9 @@ test("past date: end message is not shown and countdown remains visible", async 
         getTemplate({ endAction: "message_no_countdown", endTime: "1" }),
         { waitForStart: true, editMode: true }
     );
+    patchWithCleanup(console, { error: expect.step });
     await switchToEditMode(core);
+    expect.verifySteps([`Plugin "builderOverlay" not found.`]);
 
     await tick();
     expect(".s_countdown_end_message:not(.d-none)").toHaveCount(0);

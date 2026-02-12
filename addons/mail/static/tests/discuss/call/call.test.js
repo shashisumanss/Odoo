@@ -623,7 +623,7 @@ test("expand call participants when joining a call", async () => {
 
 test("start call when accepting from push notification", async () => {
     const serviceWorker = Object.assign(new EventTarget(), {
-        register: () => Promise.resolve(),
+        register: () => Promise.resolve({ active: new EventTarget() }),
         ready: Promise.resolve(),
     });
     patchWithCleanup(window.navigator, { serviceWorker });
