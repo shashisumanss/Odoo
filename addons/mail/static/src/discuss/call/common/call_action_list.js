@@ -9,9 +9,11 @@ import { Tooltip } from "@web/core/tooltip/tooltip";
 import { ActionList } from "@mail/core/common/action_list";
 import { ACTION_TAGS } from "@mail/core/common/action";
 
+const PIP_THREAD_ACTION_IDS = ["invite-people", "meeting-chat"];
+
 export class CallActionList extends Component {
     static components = { ActionList };
-    static props = ["channel", "className?", "compact?"];
+    static props = ["channel", "className?", "compact?", "threadActions?"];
     static template = "discuss.CallActionList";
 
     setup() {
@@ -34,16 +36,23 @@ export class CallActionList extends Component {
                     (a) => !a.tags.includes(ACTION_TAGS.CALL_LAYOUT)
                 );
                 const sequenceGroup = filtered[0].sequenceGroup;
-                const maxQuickActions = sequenceGroup === 200 ? 2 : 4;
+                let pipActions = [];
+                if (this.rtc.isPipMode && sequenceGroup === 200 && this.props.threadActions) {
+                    const actions = toRaw(this.props.threadActions)?.actions;
+                    if (actions) {
+                        pipActions = actions.filter((a) => PIP_THREAD_ACTION_IDS.includes(a.id));
+                    }
+                }
+                const maxQuickActions = sequenceGroup === 200 && pipActions.length > 0 ? 1 : 4;
                 const quickActions = filtered.slice(0, maxQuickActions);
-                const moreActions = filtered.slice(maxQuickActions);
+                const moreActions = [...pipActions, ...filtered.slice(maxQuickActions)];
                 const newGroup = moreActions?.length
                     ? [
                           ...quickActions,
                           this.callActions.more(
                               {
                                   actions: moreActions,
-                                  dropdownMenuClass: "m-0 mb-1",
+                                  dropdownMenuClass: "m-0 mb-1 overflow-x-hidden",
                                   dropdownPosition: "top-end",
                                   name: this.MORE,
                               },
