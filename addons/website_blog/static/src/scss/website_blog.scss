@@ -70,6 +70,15 @@
                 flex-direction: row-reverse;
             }
         }
+
+        .o_wblog_bordered_grid_container {
+            &:nth-child(n+4) {
+                border-top: 1px solid $border-color;
+            }
+            &:not(:nth-child(3n)) {
+                border-right: 1px solid $border-color;
+            }
+        }
     }
 
     // Blog Post Pages
