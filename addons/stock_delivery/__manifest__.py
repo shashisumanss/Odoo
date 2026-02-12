@@ -25,8 +25,15 @@ When creating invoices from picking, the system is able to add and compute the s
         'views/stock_picking_type_views.xml',
         'views/stock_rule_views.xml',
         'views/stock_move_line_views.xml',
+        'views/ir_actions_report.xml',
         'report/product_templates.xml',
+        'report/shipping_reports.xml',
     ],
+    "assets": {
+        "web.assets_backend": [
+            'stock_delivery/static/src/epos_action_handler.js',
+        ],
+    },
     'demo': ['data/delivery_demo.xml'],
     'auto_install': True,
     'author': 'Odoo S.A.',
