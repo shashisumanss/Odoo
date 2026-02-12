@@ -133,7 +133,7 @@ class TestAccrualAllocationsAttendance(TestHrHolidaysCommon):
                 'name': 'Accrual allocation for employee',
                 'accrual_plan_id': accrual_plan.id,
                 'employee_id': self.employee_emp.id,
-                'holiday_status_id': self.leave_type.id,
+                'work_entry_type_id': self.work_entry_type.id,
                 'number_of_days': 0,
                 'allocation_type': 'accrual',
             })
@@ -176,7 +176,7 @@ class TestAccrualAllocationsAttendance(TestHrHolidaysCommon):
                 'name': 'Accrual allocation for employee',
                 'accrual_plan_id': accrual_plan.id,
                 'employee_id': self.employee_emp.id,
-                'holiday_status_id': self.leave_type.id,
+                'work_entry_type_id': self.work_entry_type.id,
                 'number_of_days': 0,
                 'allocation_type': 'accrual',
             })
