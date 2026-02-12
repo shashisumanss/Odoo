@@ -14,24 +14,75 @@ condition/math builtins.
 #  - http://code.activestate.com/recipes/286134/
 #  - safe_eval in lp:~xrg/openobject-server/optimize-5.0
 #  - safe_eval in tryton http://hg.tryton.org/hgwebdir.cgi/trytond/rev/bbb5f73319ad
+import ast
+import contextvars
 import dis
 import functools
+import gc
+import itertools
 import logging
+import os
+import re
+import signal
 import sys
 import types
 import typing
 import zoneinfo
+from collections import defaultdict, OrderedDict
+from enum import StrEnum
+from json.encoder import c_make_encoder
 from opcode import opmap, opname
 from types import CodeType
+from weakref import WeakKeyDictionary
 
 import werkzeug
 from psycopg2 import OperationalError
 
 import odoo.exceptions
+from .func import lazy
+from .misc import OrderedSet
 
 unsafe_eval = eval
 
 __all__ = ['const_eval', 'safe_eval']
+
+_logger = logging.getLogger(__name__)
+_logger_runtime = logging.getLogger(f'{__name__}.runtime')
+
+
+class UnsafePolicy(StrEnum):
+    DISABLE = 'disable'
+    LOG = 'log'
+    RAISE = 'raise'
+    TERMINATE = 'terminate'
+
+    def __bool__(self):
+        return self is not UnsafePolicy.DISABLE
+
+
+try:
+    UNSAFE_POLICY = UnsafePolicy(os.getenv('ODOO_UNSAFE_POLICY', UnsafePolicy.LOG).lower())
+except ValueError:
+    UNSAFE_POLICY = UnsafePolicy.LOG
+
+if UNSAFE_POLICY and c_make_encoder is None:
+    _logger_runtime.warning(
+        "Unsafe object policy '%s' is configured, but it is not supported on this runtime "
+        "(missing native encoder). The policy will be ignored.",
+        UNSAFE_POLICY,
+    )
+    UNSAFE_POLICY = UnsafePolicy.DISABLE
+
+
+class UnsafeObjectError(BaseException):
+
+    def __init__(self, obj):
+        super().__init__(
+            'Unsafe object access (type %r): %r (path: %s)' % (
+                type(obj), obj, SafeObject.get_path(obj),
+            ),
+        )
+
 
 # The time module is usually already provided in the safe_eval environment
 # but some code, e.g. datetime.datetime.now() (Windows/Python 2.5.2, bug
@@ -186,8 +237,6 @@ _SAFE_OPCODES = _EXPR_OPCODES.union(to_opcodes([
 ])) - _BLACKLIST
 
 
-_logger = logging.getLogger(__name__)
-
 def assert_no_dunder_name(code_obj, expr):
     """ assert_no_dunder_name(code_obj, expr) -> None
 
@@ -255,12 +304,20 @@ def compile_codeobj(expr: str, /, filename: str = '<unknown>', mode: typing.Lite
     try:
         if mode == 'eval':
             expr = expr.strip()  # eval() does not like leading/trailing whitespace
-        code_obj = compile(expr, filename or '', mode)
+
+        if UNSAFE_POLICY:
+            tree = ast.parse(expr.strip(), mode=mode)
+            tree = Transformer.visit(tree)
+            code_obj = compile(tree, filename or '', mode)
+            monitoring_codeobj(code_obj)
+            return code_obj
+
+        return compile(expr, filename or '', mode)
+
     except (SyntaxError, TypeError, ValueError):
         raise
     except Exception as e:
         raise ValueError('%r while compiling\n%r' % (e, expr))
-    return code_obj
 
 
 def const_eval(expr):
@@ -400,7 +457,7 @@ def safe_eval(expr, /, context=None, *, mode="eval", filename=None):
     except _BUBBLEUP_EXCEPTIONS:
         raise
 
-    except Exception as e:
+    except (Exception, UnsafeObjectError) as e:  # noqa: BLE001
         raise ValueError('%r while evaluating\n%r' % (e, expr))
 
     finally:
@@ -484,3 +541,402 @@ dateutil = wrap_module(dateutil, {
 json = wrap_module(__import__('json'), ['loads', 'dumps'])
 time = wrap_module(__import__('time'), ['time', 'strptime', 'strftime', 'sleep'])
 dateutil.tz.gettz = zoneinfo.ZoneInfo
+
+
+class _Transformer(ast.NodeTransformer):
+
+    def __new__(cls):
+        if hasattr(cls, '_instance'):
+            raise AssertionError(f"{cls} is a singleton")
+        cls._instance = super().__new__(cls)
+        return cls._instance
+
+    def visit_Call(self, node):
+        """
+        Transforms:
+            func(*args, **kwargs)
+
+        Into:
+            CALL_ID(func, *args, **kwargs)
+        """
+        self.generic_visit(node)
+        call = ast.Call(
+            func=ast.Name(id=CALL_ID, ctx=ast.Load()),
+            args=[node.func, *node.args],
+            keywords=node.keywords)
+        ast.copy_location(call, node)
+        ast.copy_location(call.func, node)
+        return call
+
+    def visit_FunctionDef(self, node):
+        """
+        Transforms:
+            @decorator_A
+            @decorator_B
+            def func():
+                pass
+
+        Into:
+            def func():
+                pass
+            func = CALL_ID(decorator_B, func)
+            func = CALL_ID(decorator_A, func)
+        """
+        self.generic_visit(node)
+        stmts = [node]
+        while node.decorator_list and (decorator := node.decorator_list.pop()):
+            call = ast.Call(
+                func=ast.Name(id=CALL_ID, ctx=ast.Load()),
+                args=[decorator, ast.Name(id=node.name, ctx=ast.Load())],
+                keywords=[],
+            )
+            assign = ast.Assign(
+                targets=[ast.Name(id=node.name, ctx=ast.Store())],
+                value=call,
+            )
+            ast.copy_location(call, node)
+            ast.copy_location(call.func, node)
+            ast.copy_location(call.args[1], node)
+            ast.copy_location(assign, node)
+            ast.copy_location(assign.targets[0], node)
+            stmts.append(assign)
+        return stmts
+
+
+Transformer = _Transformer()
+del _Transformer
+
+
+class _SafeObject(WeakKeyDictionary):
+
+    def __new__(cls):
+        if hasattr(cls, '_instance'):
+            raise AssertionError(f"{cls} is a singleton")
+        cls._instance = super().__new__(cls)
+        return cls._instance
+
+    __SEQUENCE_TYPES = frozenset((list, tuple, set, frozenset, OrderedSet))
+    __MAPPING_TYPES = frozenset((dict, defaultdict, OrderedDict, types.MappingProxyType))
+    __TRUSTED_TYPES = frozenset((
+        *__SEQUENCE_TYPES, *__MAPPING_TYPES,
+        object, bool, int, float, str, bytes, bytearray, memoryview,
+        types.NoneType, types.MappingProxyType,
+        filter, map, enumerate, range, zip, reversed,
+        Exception, ValueError, TypeError, AttributeError, KeyError, ZeroDivisionError, UnboundLocalError,
+    ))
+    __TRUSTED_BUILTIN_FUNCTIONS = frozenset((
+        min, max, sum, abs, sorted, round, len, repr, all, any, ord, chr, divmod,
+        isinstance, hasattr,
+    ))
+    __RE_NOTHING = re.compile(r'(?!)')
+
+    def __init__(self):
+        super().__init__()
+        self.__class = OrderedSet()
+        self.__instance = OrderedSet()
+        self.__function = OrderedSet()
+
+        self.update(dict.fromkeys(self.__TRUSTED_TYPES, None))
+        self.update(dict.fromkeys(self.__SEQUENCE_TYPES, list))
+        self.update(dict.fromkeys(self.__MAPPING_TYPES, dict))
+        self[types.ModuleType] = self.__check_module
+        self[types.BuiltinFunctionType] = self.__check_builtin_function
+        self[types.BuiltinMethodType] = self.__check_builtin_function
+        self[types.FunctionType] = self.__check_function
+        self[types.MethodType] = self.__check_function
+        self[types.MethodDescriptorType] = self.__check_descriptor
+        self[functools.partial] = self.__check_partial
+        self[lazy] = self.__check_lazy
+        self[type(reversed([]))] = self.__check_simple_iterator
+        self[types.GeneratorType] = None  # TODO: Create the handler (to listen for the yield event)
+        d = {}
+        self[type(d.items())] = self[type(d.keys())] = self[type(d.values())] = list
+        d = OrderedDict()
+        self[type(d.items())] = self[type(d.keys())] = self[type(d.values())] = list
+        self[type] = self.__check_class
+
+    @staticmethod
+    def get_path(cls_obj):
+        try:
+            qualname = cls_obj.__qualname__
+        except (AttributeError, RuntimeError):
+            qualname = ''
+        if (module := getattr(cls_obj, '__module__', None)) and module in sys.modules:
+            return f"{module}.{qualname}".strip('.')
+        if type(cls_obj) is types.ModuleType:
+            return cls_obj.__name__
+        return qualname
+
+    def __add(self, name: typing.Literal['class', 'instance', 'function'], value: tuple) -> None:
+        if name == 'class':
+            self.__class.add(value)
+            vars(self).pop('__re_class', None)
+
+        if name in ('class', 'instance'):
+            self.__instance.add(value)
+            vars(self).pop('__re_instance', None)
+
+            # Trust function of the class/instance implicitly
+            if value[-1] != '*':
+                value += ('*',)
+            self.__function.add(value)
+            vars(self).pop('__re_function', None)
+
+        elif name == 'function':
+            self.__function.add(value)
+            vars(self).pop('__re_function', None)
+
+    def __re_compile(self, trusted) -> None:
+        _initialize_safe_object()
+
+        paths = []
+        for path in trusted:
+            elts = [[sub_path] if not isinstance(sub_path, tuple) else sub_path for sub_path in path]
+            paths.extend(itertools.product(*elts))
+
+        re_paths = []
+        for path in paths:
+            assert '*' not in path or path.index('*') == len(path) - 1, "'*' can appear at most once at the end of the path"
+            parts = ['.*' if part == '*' else re.escape(part) for part in path]
+            re_paths.append(r'\.'.join(parts))
+
+        return re.compile('|'.join(re_paths)) if re_paths else self.__RE_NOTHING
+
+    add_class = functools.partialmethod(__add, 'class')
+    add_instance = functools.partialmethod(__add, 'instance')
+    add_function = functools.partialmethod(__add, 'function')
+    __re_class = functools.cached_property(lambda self: self.__re_compile(self.__class))
+    __re_instance = functools.cached_property(lambda self: self.__re_compile(self.__instance))
+    __re_function = functools.cached_property(lambda self: self.__re_compile(self.__function))
+
+    def handle_error(self, error):
+        _logger_runtime.warning(error)
+        if UNSAFE_POLICY == UnsafePolicy.RAISE:
+            raise error
+        if UNSAFE_POLICY == UnsafePolicy.TERMINATE:
+            os.kill(os.getpid(), signal.SIGKILL)
+
+    __encoder_ctx = contextvars.ContextVar('__encoder_ctx')
+
+    @property
+    def __encoder(self):
+        try:
+            encoder = self.__encoder_ctx.get()
+        except LookupError:
+            # markers, default, encoder, indent, key_separator, item_separator, sort_keys, skipkeys, allow_nan
+            encoder = c_make_encoder({}, self.__check, lambda x: '', None, '', '', False, False, False)
+            self.__encoder_ctx.set(encoder)
+        encoder.markers.clear()
+        return encoder
+
+    def check(self, obj) -> None:
+        """
+        Perform a safety check on the given object to determine if it is
+        considered "safe" according to the rules defined in this SafeObject.
+
+        This method attempts to encode the object using a JSON encoder,
+        which validates the object's type and contents recursively.
+
+        :param obj: The object to be checked for safety.
+        :raises UnsafeObjectError: If the object or any nested element is
+                                   determined to be unsafe.
+        """
+        try:
+            self.__encoder(obj, 0)
+            return
+        except (ValueError, TypeError, KeyError):
+            pass
+
+        stack = [obj]
+        seen = set()
+        while stack:
+            o = stack.pop()
+            if (id_o := id(o)) in seen:
+                continue
+            seen.add(id_o)
+            try:
+                self.__encoder(o, 0)
+            except (ValueError, TypeError, KeyError) as e:
+                collection_o = self.get_handler(o)(o)
+                if type(collection_o) in self.__MAPPING_TYPES:
+                    stack.extend(collection_o.keys())
+                    stack.extend(collection_o.values())
+                    continue
+                if type(collection_o) in self.__SEQUENCE_TYPES:
+                    stack.extend(collection_o)
+                    continue
+                # Serialisation failure
+                _logger_runtime.warning('_json.c_make_encoder: %s %r', e, o)
+
+    def get_handler(self, obj) -> typing.Callable | None:
+        """ Get the check-serialisation function of `obj`. """
+        t_obj = type(obj)
+        try:
+            return self[t_obj]
+        except KeyError:
+            self[t_obj] = checker = (
+                self.__check_class
+                if issubclass(t_obj, type)
+                else self.__check_instance
+            )
+            return checker
+
+    def __check(self, obj):
+        if func := self.get_handler(obj):
+            return func(obj)
+        return None
+
+    def __check_simple_iterator(self, obj):
+        return gc.get_referents(obj)[-1]
+
+    def __check_module(self, obj):
+        raise UnsafeObjectError(obj)
+
+    def __check_builtin_function(self, obj):
+        if obj in self.__TRUSTED_BUILTIN_FUNCTIONS:
+            return
+        if not self.__re_function.fullmatch(self.get_path(obj)):
+            raise UnsafeObjectError(obj)
+
+    def __check_function(self, obj):
+        if getattr(obj, '__module__', None) and not self.__re_function.fullmatch(self.get_path(obj)):
+            raise UnsafeObjectError(obj)
+
+    def __check_descriptor(self, obj):
+        if hasattr(obj, '__objclass__') and not self.__re_function.fullmatch(self.get_path(obj)):
+            raise UnsafeObjectError(obj)
+
+    def __check_partial(self, obj):
+        return (obj.func, obj.args, obj.keywords)
+
+    def __check_lazy(self, obj):
+        if getattr(obj, '_func', None) is None:
+            return obj._cached_value
+        return (obj._func, obj._args, obj._kwargs)
+
+    def __check_class(self, obj):
+        if obj in self.__TRUSTED_TYPES:
+            return
+        if not self.__re_class.fullmatch(self.get_path(obj)):
+            raise UnsafeObjectError(obj)
+
+    def __check_instance(self, obj):
+        obj = type(obj)
+        if not self.__re_instance.fullmatch(self.get_path(obj)):
+            raise UnsafeObjectError(obj)
+
+
+SafeObject = _SafeObject()
+del _SafeObject
+
+
+def __CALL__(callee, /, *args, **kwargs):
+    try:
+        SafeObject.check((callee, args, kwargs))
+    except UnsafeObjectError as e:
+        SafeObject.handle_error(e)
+    return callee(*args, **kwargs)
+
+
+if UNSAFE_POLICY:
+
+    CALL_ID = '.CALL'
+    _BUILTINS[CALL_ID] = __CALL__
+
+    EVENTS = sys.monitoring.events
+    TOOL_ID = 4  # Not prevent other tools from using "official IDs"
+
+    def monitoring_call(code, instruction_offset, callee, arg0):
+        if callee is __CALL__:
+            return
+        frame = sys._getframe(1)
+        assert (call_func := frame.f_locals.get(CALL_ID)) is None or call_func is __CALL__
+        assert (call_func := frame.f_globals.get(CALL_ID)) is None or call_func is __CALL__
+        assert frame.f_builtins[CALL_ID] is __CALL__
+
+    sys.monitoring.free_tool_id(TOOL_ID)
+    sys.monitoring.use_tool_id(TOOL_ID, 'ODOO_UNSAFE_POLICY_TOOL')
+    sys.monitoring.register_callback(TOOL_ID, EVENTS.CALL, monitoring_call)
+
+    def monitoring_codeobj(code):
+        codes = [code]
+        while codes:
+            code = codes.pop()
+            sys.monitoring.set_local_events(TOOL_ID, code, EVENTS.CALL)
+            codes.extend(const for const in code.co_consts if isinstance(const, types.CodeType))
+
+    @functools.lru_cache(maxsize=1)
+    def _initialize_safe_object():
+        # C functions
+        SafeObject.add_function((('bool', 'int', 'float', 'str', 'bytes', 'list', 'tuple', 'set', 'dict', 'mappingproxy'), '*'))
+        # Monkeypatches
+        SafeObject.add_instance(('odoo', '_monkeypatches', 'zoneinfo', 'ZoneInfo'))
+        SafeObject.add_function(('odoo', '_monkeypatches', '*'))
+        # Addons
+        SafeObject.add_class(('odoo', 'addons', '*'))  # TODO: Restrict addons
+        # ORM
+        SafeObject.add_class(('odoo', 'orm', (
+            'domains',
+            'fields',
+            'fields_selection',
+            'models',
+        ), '*'))
+        SafeObject.add_class(('odoo', 'orm', 'commands', 'Command'))
+        SafeObject.add_instance(('odoo', 'orm', 'environments', 'Environment'))
+        SafeObject.add_instance(('odoo', 'orm', 'identifiers', 'NewId'))
+        SafeObject.add_instance(('odoo', 'orm', 'registry', 'Registry'))
+        # Exceptions
+        SafeObject.add_class(('odoo', 'exceptions', ('AccessDenied', 'AccessError', 'MissingError', 'UserError', 'ValidationError')))
+        # Tools
+        SafeObject.add_class(('odoo', 'tools', 'convert', 'xml_import'))
+        SafeObject.add_class(('odoo', 'tools', 'func', 'lazy'))
+        SafeObject.add_class(('odoo', 'tools', 'json', ('_ScriptSafe', 'JSON')))
+        SafeObject.add_class(('odoo', 'tools', 'profiler', 'QwebTracker'))
+        SafeObject.add_class(('odoo', 'tools', 'safe_eval', 'wrap_module'))
+        SafeObject.add_instance(('odoo', 'tools', 'misc', ('OrderedSet', 'ReversedIterable')))
+        SafeObject.add_instance(('odoo', 'tools', 'query', 'Query'))
+        SafeObject.add_instance(('odoo', 'tools', 'translate', 'LazyGettext'))
+        SafeObject.add_function(('odoo', 'tools', 'float_utils', ('float_compare', 'float_repr', 'float_round')))
+        SafeObject.add_function(('odoo', 'tools', 'mail', ('formataddr', 'html2plaintext', 'is_html_empty')))
+        SafeObject.add_function(('odoo', 'tools', 'misc', ('format_amount', 'format_date', 'format_duration', 'street_split')))
+        SafeObject.add_function(('odoo', 'tools', 'safe_eval', '_import'))
+        SafeObject.add_function(('odoo', 'tools', 'translate', 'html_translate'))
+        # HTTP
+        SafeObject.add_instance(('odoo', 'http', '_facade', ('HTTPRequest', 'SafeResponse')))
+        SafeObject.add_instance(('odoo', 'http', 'geoip', 'GeoIP'))
+        SafeObject.add_instance(('odoo', 'http', 'requestlib', 'Request'))
+        SafeObject.add_instance(('odoo', 'http', 'response', 'Response'))
+        SafeObject.add_instance(('odoo', 'http', 'session', 'Session'))
+        # SQL - DB
+        SafeObject.add_class(('psycopg2', ('InterfaceError', 'OperationalError', 'ProgrammingError')))
+        SafeObject.add_class(('psycopg2', 'errors', '*'))
+        SafeObject.add_class(('psycopg2', 'extensions', 'TransactionRollbackError'))
+        SafeObject.add_instance(('odoo', 'sql_db', 'Cursor'))
+        SafeObject.add_function(('cursor', ('fetchall', 'fetchone')))
+        # Datetime - Date - Timezone
+        SafeObject.add_class(('datetime', ('date', 'datetime', 'time', 'timedelta', 'timezone')))
+        SafeObject.add_class(('dateutil', 'relativedelta', 'relativedelta'))
+        SafeObject.add_instance(('pytz', ('tzfile', 'UTC')))
+        SafeObject.add_function((('date', 'datetime', 'time'), '*'))
+        SafeObject.add_function(('pytz', 'tzinfo', 'DstTzInfo', 'localize'))
+        SafeObject.add_function(('pytz', 'UTC', 'localize'))
+        # Miscellaneous
+        SafeObject.add_class(('collections', ('defaultdict', 'OrderedDict')))
+        SafeObject.add_class(('collections', 'abc', ('Mapping', 'Sized', 'ValuesView')))
+        SafeObject.add_class(('itertools', 'islice'))
+        SafeObject.add_class(('markupsafe', '*'))
+        SafeObject.add_instance(('email', 'headerregistry', '_UniqueAddressHeader'))
+        SafeObject.add_instance(('email', 'message', 'EmailMessage'))
+        SafeObject.add_instance(('json', 'decoder', 'JSONDecodeError'))
+        SafeObject.add_instance(('lxml', 'etree', '_Element'))
+        SafeObject.add_instance(('uuid', 'UUID'))
+        SafeObject.add_function(('_functools', 'reduce'))
+        SafeObject.add_function((('defaultdict', 'OrderedDict', 'math'), '*'))
+        SafeObject.add_function(('base64', ('b64decode', 'b64encode', 'urlsafe_b64decode', 'urlsafe_b64encode')))
+        SafeObject.add_function(('urllib', 'parse', 'quote'))
+        # Werkzeug
+        SafeObject.add_class(('werkzeug', 'datastructures', 'structures', ('ImmutableMultiDict', 'MultiDict')))
+        SafeObject.add_class(('werkzeug', 'exceptions', ('BadRequest', 'Forbidden', 'NotFound', 'RequestEntityTooLarge', 'Unauthorized')))
+        SafeObject.add_instance(('werkzeug', 'datastructures', 'file_storage', 'FileStorage'))
+        SafeObject.add_instance(('werkzeug', 'local', 'LocalProxy'))
+        SafeObject.add_function(('werkzeug', 'datastructures', 'structures', 'TypeConversionDict', '*'))
