@@ -287,6 +287,7 @@ class AccountTestInvoicingCommon(ProductCommon):
 
     @classmethod
     def get_default_groups(cls):
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
         no_group = cls.env['res.groups'].browse()
         return (
             super().get_default_groups()
@@ -297,6 +298,14 @@ class AccountTestInvoicingCommon(ProductCommon):
             | cls.quick_ref('account.group_account_user')
             | cls.quick_ref('base.group_system')  # company creation during setups
         )
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+        groups = super().get_default_groups()
+        return groups | cls.env.ref('account.group_account_manager') | cls.env.ref('account.group_account_user')
+=======
+        groups = super().get_default_groups()
+        return groups | cls.env.ref('account.group_account_manager') | cls.env.ref('account.group_account_user') \
+            | cls.env.ref('account.group_validate_bank_account')
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
 
     @classmethod
     def setup_other_currency(cls, code, **kwargs):

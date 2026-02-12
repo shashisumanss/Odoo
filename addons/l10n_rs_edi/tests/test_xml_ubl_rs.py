@@ -25,7 +25,14 @@ class TestUBLRS(TestUBLCommon):
 
         cls.env['res.partner.bank'].create({
             'partner_id': cls.company_data['company'].partner_id.id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'account_number': 'RS1234123456123456123456',
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'acc_number': 'RS1234123456123456123456',
+=======
+            'acc_number': 'RS1234123456123456123456',
+            'allow_out_payment': True,
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
         })
 
         cls.partner_a = cls.env['res.partner'].create({

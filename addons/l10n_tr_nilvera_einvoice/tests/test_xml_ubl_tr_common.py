@@ -22,7 +22,13 @@ class TestUBLTRCommon(AccountTestInvoicingCommon):
             'email': 'info@company.trexample.com',
             'phone': '+90 501 234 56 78',
             'ref': 'Ulus',
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': 'TR0123456789'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'TR0123456789'})],
+=======
+            'bank_ids': [Command.create({'acc_number': 'TR0123456789', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
         })
 
         cls.einvoice_partner = cls.env['res.partner'].create({
@@ -35,7 +41,13 @@ class TestUBLTRCommon(AccountTestInvoicingCommon):
             'country_id': cls.env.ref('base.tr').id,
             'email': 'info@tr_partner.com',
             'phone': '+90 509 876 54 32',
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': 'TR9876543210'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'TR9876543210'})],
+=======
+            'bank_ids': [Command.create({'acc_number': 'TR9876543210', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'invoice_edi_format': 'ubl_tr',
             'ref': 'Ulus',
             'l10n_tr_nilvera_customer_status': 'einvoice',
@@ -51,7 +63,13 @@ class TestUBLTRCommon(AccountTestInvoicingCommon):
             'country_id': cls.env.ref('base.tr').id,
             'email': 'info@tr_partner.com',
             'phone': '+90 509 876 54 32',
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': 'TR9876543210'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'TR9876543210'})],
+=======
+            'bank_ids': [Command.create({'acc_number': 'TR9876543210', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'invoice_edi_format': 'ubl_tr',
             'l10n_tr_nilvera_customer_status': 'earchive',
         })

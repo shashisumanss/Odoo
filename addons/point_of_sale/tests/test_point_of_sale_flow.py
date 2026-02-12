@@ -1447,10 +1447,29 @@ class TestPointOfSaleFlow(CommonPosTest):
         refunded_order_line = self.env['pos.order.line'].search([('product_id', '=', product.id), ('qty', '=', -2)])
         self.assertEqual(refunded_order_line.total_cost, -20)
 
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
     def test_cancel_order_with_past_preset(self):
         # Test that cancelling an order with a past preset does not raise an error and does cancel the order.
         preset_takeaway = self.env['pos.preset'].create({
             'name': 'Takeaway',
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+    def test_pos_order_partner_bank_id(self):
+        # Setup a running session, with a paid pos order that is not invoiced
+        self.pos_config.open_ui()
+        self.cash_payment_method.journal_id.bank_account_id = self.env['res.partner.bank'].create({
+            'acc_number': 'FR7612345678901234567890123',
+            'partner_id': self.company.partner_id.id,
+            'bank_name': 'Test Bank',
+=======
+    def test_pos_order_partner_bank_id(self):
+        # Setup a running session, with a paid pos order that is not invoiced
+        self.pos_config.open_ui()
+        self.cash_payment_method.journal_id.bank_account_id = self.env['res.partner.bank'].create({
+            'acc_number': 'FR7612345678901234567890123',
+            'partner_id': self.company.partner_id.id,
+            'bank_name': 'Test Bank',
+            'allow_out_payment': True,
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
         })
         self.pos_config_usd.write({
             'use_presets': True,
