@@ -1,16 +1,38 @@
-import { expect, getFixture, test } from "@odoo/hoot";
+import { beforeEach, expect, getFixture, test } from "@odoo/hoot";
 import { queryOne, queryRect, resize, scroll, waitFor } from "@odoo/hoot-dom";
-import { animationFrame } from "@odoo/hoot-mock";
+import { animationFrame, runAllTimers } from "@odoo/hoot-mock";
 import { Component, useRef, useState, xml } from "@odoo/owl";
+<<<<<<< 0d5394868a222f086117df91eb649ec1f8a1218a
 import { contains, defineStyle, mountWithCleanup } from "@web/../tests/web_test_helpers";
+||||||| d6fdfcc37469b22cd9ae1c26394639a860b01596
+import {
+    contains,
+    defineStyle,
+    mountWithCleanup,
+    waitForSteps,
+} from "@web/../tests/web_test_helpers";
+=======
+import {
+    contains,
+    defineStyle,
+    mountWithCleanup,
+    patchWithCleanup,
+} from "@web/../tests/web_test_helpers";
+>>>>>>> 78f154963a947168254e998e9de1f4eec220ae1b
 import { Popover } from "@web/core/popover/popover";
 import { usePopover } from "@web/core/popover/popover_hook";
-import { patch } from "@web/core/utils/patch";
 
 class Content extends Component {
     static props = ["*"];
     static template = xml`<div id="popover">Popover Content</div>`;
 }
+
+beforeEach(() => {
+    patchWithCleanup(Popover.defaultProps, {
+        animation: false,
+        arrow: false,
+    });
+});
 
 test("popover can have custom class", async () => {
     await mountWithCleanup(Popover, {
@@ -238,7 +260,7 @@ test("within iframe", async () => {
             close: () => {},
             target: popoverTarget,
             component: Content,
-            animation: false,
+            arrow: true,
             onPositioned: (_, { direction }) => {
                 expect.step(direction);
             },
@@ -359,7 +381,12 @@ test("popover with arrow and onPositioned", async () => {
         },
     });
 
-    expect.verifySteps(["onPositioned (from override)", "onPositioned (from props)"]);
+    expect.verifySteps([
+        "onPositioned (from override)",
+        "onPositioned (from props)", // On mounted
+        "onPositioned (from override)",
+        "onPositioned (from props)", // arrow repositionning -> triggers resize observer
+    ]);
     expect(".o_popover").toHaveClass("o_popover popover mw-100 bs-popover-auto");
     expect(".o_popover").toHaveAttribute("data-popper-placement", "center");
     expect(".o_popover > .popover-arrow").toHaveClass("position-absolute z-n1");
@@ -405,11 +432,15 @@ test("popover position is updated when the content dimensions change", async () 
     </div>`;
     }
 
+    await mountWithCleanup(/* xml */ `
+        <div class="popover-target" style="width: 50px; height: 50px;" />
+    `);
+
     await mountWithCleanup(Popover, {
         props: {
             close: () => {},
-            target: getFixture(),
-            position: "top-fit",
+            target: queryOne(".popover-target"),
+            position: "bottom-start",
             component: DynamicContent,
             onPositioned() {
                 expect.step("onPositioned");
@@ -418,9 +449,11 @@ test("popover position is updated when the content dimensions change", async () 
     });
 
     expect(".o_popover").toHaveCount(1);
-    expect.verifySteps(["onPositioned"]);
+    await runAllTimers();
+    expect.verifySteps(["onPositioned", "onPositioned"]);
     await contains("#popover button").click();
     expect("#popover span").toHaveCount(1);
+<<<<<<< 0d5394868a222f086117df91eb649ec1f8a1218a
     await expect.waitForSteps(["onPositioned"]);
 });
 
@@ -467,12 +500,17 @@ test("popover repositions when content changes without animation", async () => {
 
     // Popover should reposition due to content size change
     await expect.waitForSteps(["onPositioned"]);
+||||||| d6fdfcc37469b22cd9ae1c26394639a860b01596
+    await waitForSteps(["onPositioned"]);
+=======
+    await expect.waitForSteps(["onPositioned"]);
+>>>>>>> 78f154963a947168254e998e9de1f4eec220ae1b
 });
 
 test("arrow follows target and can get sucked", async () => {
     let container;
-    patch(Popover, { animationTime: 0 });
-    patch(Popover.prototype, {
+    patchWithCleanup(Popover.defaultProps, { arrow: true });
+    patchWithCleanup(Popover.prototype, {
         get positioningOptions() {
             return {
                 ...super.positioningOptions,
@@ -551,4 +589,30 @@ test("arrow follows target and can get sucked", async () => {
     expect(arrowRect.left).toBeWithin(popoverRect.left, popoverRect.right - arrowRect.width);
     expect(".popover-arrow").toHaveClass("sucked");
     expect(".popover-arrow").not.toBeVisible();
+});
+
+test("popover can animate", async () => {
+    patchWithCleanup(window.Element.prototype, {
+        animate() {
+            expect(this).toHaveClass("o_popover");
+            expect.step("animated");
+            return super.animate(...arguments);
+        },
+    });
+
+    await mountWithCleanup(Popover, {
+        props: {
+            close: () => {},
+            target: getFixture(),
+            animation: true,
+            component: Content,
+        },
+    });
+
+    expect(".o_popover").toHaveCount(1);
+
+    await animationFrame();
+    await runAllTimers();
+
+    expect.verifySteps(["animated"]);
 });
