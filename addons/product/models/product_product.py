@@ -1194,3 +1194,62 @@ class ProductProduct(models.Model):
         """ Hook to handle an UoM modification. Avoid recomputation and just replace the
         many2one field on the impacted models."""
         return True
+
+    def _get_product_price_and_data(self, match_seller=False, use_standard_price=True, date=False, partner=False, order=False):
+        """
+            This function will return a dict containing the price of the product, UoM display name , and the seller's data if found.
+            :param match_seller: Decide whether to try to match with a seller or not
+            :param use_standard_price: Use standard price, if false list_price will be used for price.
+            :param date: date of the order/invoice
+            :param partner: partner set on the order/invoice
+            :param order: order/invoice
+            :rtype: dict
+            :return: A dict with the following structure:
+                {
+                    'price': float,
+                    'uomDisplayName': string,
+                    'uomFactor': float (optional),
+                    'productUomDisplayName': string (optional),
+                    'productUnitPrice': float (optional)
+                    'min_qty': float (optional)
+                }
+        """
+        self.ensure_one()
+        if order:
+            order.ensure_one()
+        product_infos = {
+            'price': self.standard_price if use_standard_price or match_seller else self.list_price,
+            'uomDisplayName': self.uom_id.display_name
+        }
+
+        # Check if there is a price and a minimum quantity for the order's vendor.
+        if match_seller and partner:
+            seller = self._select_seller(
+                partner_id=partner,
+                quantity=None,
+                date=date,
+                uom_id=self.uom_id,
+                ordered_by='min_qty',
+                params={'order_id': order}
+            )
+            if seller:
+                product_uom = (seller.product_id or seller.product_tmpl_id).uom_id
+                seller_price = seller.currency_id._convert(
+                    from_amount=seller.price_discounted,
+                    to_currency=self.currency_id,
+                    company=self.company_id,
+                    round=False
+                )
+                if seller.uom_id != product_uom:
+                    product_infos.update(
+                        uomFactor=seller.uom_id.factor / product_uom.factor,
+                        uomDisplayName=seller.uom_id.display_name,
+                        productUomDisplayName=product_uom.display_name,
+                        productUnitPrice=seller_price
+                    )
+
+                product_infos.update(
+                    price=product_uom._compute_price(seller_price, seller.uom_id),
+                    min_qty=seller.min_qty,
+                )
+        return product_infos

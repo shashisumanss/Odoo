@@ -1,5 +1,5 @@
 import { ProductCatalogKanbanRecord } from "@product/product_catalog/kanban_record";
-import { ProductCatalogPurchaseOrderLine } from "./purchase_order_line/purchase_order_line";
+// import { ProductCatalogPurchaseOrderLine } from "./purchase_order_line/purchase_order_line";
 import { patch } from "@web/core/utils/patch";
 import { useService } from "@web/core/utils/hooks";
 
@@ -9,10 +9,10 @@ patch(ProductCatalogKanbanRecord.prototype, {
         this.orm = useService("orm");
     },
 
-    get orderLineComponent() {
-        if (this.env.orderResModel === "purchase.order") {
-            return ProductCatalogPurchaseOrderLine;
-        }
-        return super.orderLineComponent;
-    },
+    // get orderLineComponent() {
+    //     if (this.env.orderResModel === "purchase.order") {
+    //         return ProductCatalogPurchaseOrderLine;
+    //     }
+    //     return super.orderLineComponent;
+    // },
 });

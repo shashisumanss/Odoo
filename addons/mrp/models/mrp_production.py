@@ -3093,11 +3093,8 @@ class MrpProduction(models.Model):
     def _get_product_catalog_order_data(self, products, **kwargs):
         product_catalog = super()._get_product_catalog_order_data(products, **kwargs)
         for product in products:
-            product_catalog[product.id] |= self._get_product_price_and_data(product)
+            product_catalog[product.id] |= product._get_product_price_and_data()
         return product_catalog
-
-    def _get_product_price_and_data(self, product):
-        return {'price': product.standard_price}
 
     def _get_product_catalog_record_lines(self, product_ids, *, child_field=False, **kwargs):
         if not child_field:
@@ -3124,7 +3121,7 @@ class MrpProduction(models.Model):
             new_line = self[child_field].filtered(lambda mv: mv.product_id.id == product_id)[-1:]
             self._update_catalog_line_quantity(new_line, quantity, **kwargs)
 
-        return self.env['product.product'].browse(product_id).standard_price
+        return {'price': self.env['product.product'].browse(product_id).standard_price}
 
     def _update_catalog_line_quantity(self, line, quantity, **kwargs):
         line.product_uom_qty = quantity

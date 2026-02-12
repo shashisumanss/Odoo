@@ -59,8 +59,20 @@ export class ProductCatalogKanbanRecord extends KanbanRecord {
     //--------------------------------------------------------------------------
 
     async _updateQuantity() {
-        const price = await this._updateQuantityAndGetPrice();
-        this.productCatalogData.price = parseFloat(price);
+        const { price, productUnitPrice, revertToDefaultUoM } =
+            await this._updateQuantityAndGetPrice();
+        this.productCatalogData.price = price ? parseFloat(price) : 0.0;
+        // To update the productUnitPrice in Purchase, if a match happens with another price
+        this.productCatalogData.productUnitPrice = productUnitPrice
+            ? parseFloat(productUnitPrice)
+            : this.productCatalogData.price;
+        // check if from sales or customer invoice, at deletion,
+        if (revertToDefaultUoM) {
+            this.productCatalogData.uomDisplayName =
+                this.productCatalogData.productUomDisplayName ||
+                this.productCatalogData.uomDisplayName;
+            delete this.productCatalogData.productUomDisplayName;
+        }
     }
 
     _updateQuantityAndGetPrice() {
@@ -74,7 +86,8 @@ export class ProductCatalogKanbanRecord extends KanbanRecord {
             quantity: this.productCatalogData.quantity,
             res_model: this.env.orderResModel,
             child_field: this.env.childField,
-        }
+            // add uom
+        };
     }
 
     //--------------------------------------------------------------------------

@@ -2,10 +2,10 @@ import { _t } from "@web/core/l10n/translation";
 import { ProductCatalogOrderLine } from "@product/product_catalog/order_line/order_line";
 
 export class ProductCatalogSaleOrderLine extends ProductCatalogOrderLine {
-    static props = {
-        ...ProductCatalogOrderLine.props,
-        deliveredQty: Number,
-    }
+    // static props = {
+    //     ...ProductCatalogOrderLine.props,
+    //     deliveredQty: Number,
+    // }
 
     get disableRemove() {
         return this.props.quantity === this.props.deliveredQty;
