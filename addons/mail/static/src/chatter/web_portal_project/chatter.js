@@ -35,7 +35,10 @@ export class Chatter extends Component {
             aside: false,
             disabled: !this.props.threadId,
         });
-        this.messageHighlight = useMessageScrolling();
+        this.messageHighlight = useMessageScrolling(
+            () => this.state.thread,
+            () => this.messageFetchRouteParams
+        );
         this.highlightMessage = router.current.highlight_message_id;
         this.rootRef = useRef("root");
         this.onScrollDebounced = useThrottleForAnimation(this.onScroll);
@@ -103,6 +106,10 @@ export class Chatter extends Component {
         }
     }
 
+    get messageFetchRouteParams() {
+        return {};
+    }
+
     /**
      * Fetch data for the thread according to the request list.
      * @param {import("models").Thread} thread
@@ -112,7 +119,7 @@ export class Chatter extends Component {
         if (!thread.id || !this.state.thread?.eq(thread)) {
             return;
         }
-        await thread.fetchThreadData(requestList);
+        await thread.fetchThreadData(requestList, this.messageFetchRouteParams);
     }
 
     onCloseFullComposerCallback() {

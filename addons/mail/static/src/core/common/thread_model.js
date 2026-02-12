@@ -389,8 +389,10 @@ export class Thread extends Record {
         return this.hasReadAccess;
     }
 
-    /** @param {{after: Number, before: Number}} */
-    async fetchMessages({ after, around, before } = {}) {
+    /**
+     * @param {Object} [fetchParams]
+     */
+    async fetchMessages(fetchParams = {}) {
         this.status = "loading";
         if (!["mail.box", "discuss.channel"].includes(this.model) && !this.id) {
             this.isLoaded = true;
@@ -398,7 +400,7 @@ export class Thread extends Record {
         }
         let res;
         try {
-            res = await this.fetchMessagesData({ after, around, before });
+            res = await this.fetchMessagesData(fetchParams);
             this.hasLoadingFailedError = undefined;
             this.hasLoadingFailed = false;
         } catch (e) {
@@ -415,11 +417,19 @@ export class Thread extends Record {
         return msgs;
     }
 
-    /** @param {{after: Number, before: Number}} */
-    async fetchMessagesData({ after, around, before } = {}) {
+    /**
+     * @param {Object} [fetchParams]
+     * @param {number} [fetchParams.after]
+     * @param {number} [fetchParams.around]
+     * @param {number} [fetchParams.before]
+     * @param {Object} [fetchParams.messageFetchRouteParams] Specific overrides for the RPC route metadata provided by the caller component.
+     */
+    async fetchMessagesData(fetchParams = {}) {
         // ordered messages received: newest to oldest
+        const { after, around, before, ...messageFetchRouteParams } = fetchParams;
         return await rpc(this.getFetchRoute(), {
             ...this.getFetchParams(),
+            ...messageFetchRouteParams,
             fetch_params: {
                 limit:
                     !around && around !== 0 ? this.store.FETCH_LIMIT : this.store.FETCH_LIMIT * 2,
@@ -430,8 +440,12 @@ export class Thread extends Record {
         });
     }
 
-    /** @param {"older"|"newer"} epoch */
-    async fetchMoreMessages(epoch = "older") {
+    /**
+     * @param {Object} [fetchParams]
+     * @param {"older"|"newer"} [fetchParams.epoch="older"]
+     */
+    async fetchMoreMessages(fetchParams = {}) {
+        const { epoch = "older", ...fetchRouteParams } = fetchParams;
         if (
             this.status === "loading" ||
             (epoch === "older" && !this.loadOlder) ||
@@ -443,7 +457,7 @@ export class Thread extends Record {
         const after = epoch === "newer" ? this.newestPersistentMessage?.id : undefined;
         let fetched = [];
         try {
-            fetched = await this.fetchMessages({ after, before });
+            fetched = await this.fetchMessages({ after, before, ...fetchRouteParams });
         } catch {
             return;
         }
@@ -490,7 +504,10 @@ export class Thread extends Record {
         return this.store.self_user?.partner_id || this.store.self_guest;
     }
 
-    async fetchNewMessages() {
+    /**
+     * @param {Object} [fetchParams]
+     */
+    async fetchNewMessages(fetchParams = {}) {
         if (
             this.status === "loading" ||
             (this.isLoaded && ["discuss.channel", "mail.box"].includes(this.model))
@@ -500,7 +517,7 @@ export class Thread extends Record {
         const after = this.isLoaded ? this.newestPersistentMessage?.id : undefined;
         let fetched = [];
         try {
-            fetched = await this.fetchMessages({ after });
+            fetched = await this.fetchMessages({ after, ...fetchParams });
         } catch {
             return;
         }
@@ -579,8 +596,9 @@ export class Thread extends Record {
      * messages accordingly.
      *
      * @param {import("models").Message} [messageId] if not provided, load around newest message
+     * @param {Object} [fetchParams]
      */
-    async loadAround(messageId) {
+    async loadAround(messageId, fetchParams = {}) {
         if (
             this.status === "loading" ||
             (this.isLoaded && this.messages.some(({ id }) => id === messageId))
@@ -591,7 +609,7 @@ export class Thread extends Record {
         this.scrollTop = undefined;
         try {
             this.phantomMessages = this.messages;
-            this.messages = await this.fetchMessages({ around: messageId });
+            this.messages = await this.fetchMessages({ around: messageId, ...fetchParams });
             this.phantomMessages = [];
         } catch {
             this.isLoaded = true;

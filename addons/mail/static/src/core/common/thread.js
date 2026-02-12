@@ -121,7 +121,7 @@ export class Thread extends Component {
                     this.smoothScrollingDeferred,
                 ]);
                 if (this.loadOlderState.isVisible) {
-                    toRaw(this.props.thread).fetchMoreMessages();
+                    toRaw(this.props.thread).fetchMoreMessages(this.messageFetchRouteParams);
                 }
             },
             { ready: false }
@@ -134,7 +134,10 @@ export class Thread extends Component {
                     this.smoothScrollingDeferred,
                 ]);
                 if (this.loadNewerState.isVisible) {
-                    toRaw(this.props.thread).fetchMoreMessages("newer");
+                    toRaw(this.props.thread).fetchMoreMessages({
+                        epoch: "newer",
+                        ...this.messageFetchRouteParams,
+                    });
                 }
             },
             { ready: false }
@@ -173,10 +176,7 @@ export class Thread extends Component {
         useEffect(
             () => {
                 if (this.props.thread.highlightMessage && this.state.mountedAndLoaded) {
-                    this.messageHighlight?.highlightMessage(
-                        this.props.thread.highlightMessage,
-                        this.props.thread
-                    );
+                    this.messageHighlight?.highlightMessage(this.props.thread.highlightMessage);
                     this.props.thread.highlightMessage = null;
                 }
             },
@@ -465,8 +465,12 @@ export class Thread extends Component {
         }
     }
 
+    get messageFetchRouteParams() {
+        return {};
+    }
+
     fetchMessages() {
-        toRaw(this.props.thread).fetchNewMessages();
+        toRaw(this.props.thread).fetchNewMessages(this.messageFetchRouteParams);
     }
 
     get viewportEl() {
@@ -491,7 +495,7 @@ export class Thread extends Component {
     }
 
     onClickLoadOlder() {
-        this.props.thread.fetchMoreMessages();
+        this.props.thread.fetchMoreMessages(this.messageFetchRouteParams);
     }
 
     async onClickPreferences() {
@@ -523,7 +527,7 @@ export class Thread extends Component {
     async jumpToPresent({ immediate = false } = {}) {
         this.messageHighlight?.clear();
         if (!immediate || this.props.thread.loadNewer) {
-            await this.props.thread.loadAround();
+            await this.props.thread.loadAround(undefined, this.messageFetchRouteParams);
             this.props.thread.loadNewer = false;
             this.state.showJumpPresent = false;
         }
