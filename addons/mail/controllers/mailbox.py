@@ -2,11 +2,11 @@
 
 from odoo import http
 from odoo.http import request
-from odoo.addons.mail.tools.discuss import Store
+from odoo.addons.mail.tools.discuss import mail_route, Store
 
 
 class MailboxController(http.Controller):
-    @http.route("/mail/inbox/messages", methods=["POST"], type="jsonrpc", auth="user", readonly=True)
+    @mail_route("/mail/inbox/messages", methods=["POST"], type="jsonrpc", auth="user", readonly=True)
     def discuss_inbox_messages(self, fetch_params=None):
         domain = [("needaction", "=", True)]
         res = request.env["mail.message"]._message_fetch(domain, **(fetch_params or {}))
@@ -15,7 +15,7 @@ class MailboxController(http.Controller):
         store.add(messages, "_store_message_fields", fields_params={"inbox_fields": True})
         return {**res, "data": store.get_result(), "messages": messages.ids}
 
-    @http.route("/mail/history/messages", methods=["POST"], type="jsonrpc", auth="user", readonly=True)
+    @mail_route("/mail/history/messages", methods=["POST"], type="jsonrpc", auth="user", readonly=True)
     def discuss_history_messages(self, fetch_params=None):
         domain = [("needaction", "=", False)]
         res = request.env["mail.message"]._message_fetch(domain, **(fetch_params or {}))
@@ -23,7 +23,7 @@ class MailboxController(http.Controller):
         store = Store().add(messages, "_store_message_fields")
         return {**res, "data": store.get_result(), "messages": messages.ids}
 
-    @http.route("/mail/starred/messages", methods=["POST"], type="jsonrpc", auth="user", readonly=True)
+    @mail_route("/mail/starred/messages", methods=["POST"], type="jsonrpc", auth="user", readonly=True)
     def discuss_starred_messages(self, fetch_params=None):
         domain = [("starred_partner_ids", "in", [request.env.user.partner_id.id])]
         res = request.env["mail.message"]._message_fetch(domain, **(fetch_params or {}))
