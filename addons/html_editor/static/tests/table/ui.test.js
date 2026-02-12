@@ -352,7 +352,7 @@ test("basic delete column operation", async () => {
         unformat(`
         <table>
             <tbody>
-                <tr><td class="a">[]1</td></tr>
+                <tr><td class="a">1[]</td></tr>
                 <tr><td class="c">3</td></tr>
             </tbody>
         </table>`)
@@ -442,7 +442,7 @@ test("basic delete row operation", async () => {
         unformat(`
         <table>
             <tbody>
-                <tr><td class="a">[]1</td><td class="b">2</td></tr>
+                <tr><td class="a">1[]</td><td class="b">2</td></tr>
             </tbody>
         </table>`)
     );
@@ -459,6 +459,7 @@ test("basic delete row operation", async () => {
     );
 });
 
+<<<<<<< c54fd5bf2f0109f8256772b2c7329931901c448f
 test("basic clear row content operation", async () => {
     const { el, editor } = await setupEditor(
         unformat(`
@@ -504,6 +505,44 @@ test("basic clear row content operation", async () => {
     );
 });
 
+||||||| 2eb24421adbb0eea6006bff15dab0ae20780e98c
+=======
+test("editable should be focused after delete operation", async () => {
+    const { el } = await setupEditor(
+        unformat(`
+        <p><br></p>
+        <table class="table table-bordered o_table">
+            <tbody>
+                <tr><td><p>[]<br></p></td><td class="a"><p><br></p></td></tr>
+                <tr><td><p><br></p></td><td><p><br></p></td></tr>
+            </tbody>
+        </table>`)
+    );
+
+    // hover on td to show col ui
+    await hover(el.querySelector("td.a"));
+    await waitFor(".o-we-table-menu");
+
+    // click on it to open dropdown
+    await click(".o-we-table-menu");
+    await waitFor("div[name='delete']");
+
+    // delete column
+    await click("div[name='delete']");
+    expect(getContent(el)).toBe(
+        unformat(`
+        <p><br></p>
+        <table class="table table-bordered o_table">
+            <tbody>
+                <tr><td><p placeholder='Type "/" for commands' class="o-we-hint">[]<br></p></td></tr>
+                <tr><td><p><br></p></td></tr>
+            </tbody>
+        </table>`)
+    );
+    expect(document.activeElement).toBe(el);
+});
+
+>>>>>>> 2cb70b2d2e0bc08ae99dbb8e23094efbfd921f0c
 test("insert column left operation", async () => {
     const { el, editor } = await setupEditor(
         unformat(`
