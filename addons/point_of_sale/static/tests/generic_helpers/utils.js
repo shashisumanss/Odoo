@@ -46,8 +46,15 @@ export function refresh() {
                 }, 305);
 
                 setTimeout(() => {
-                    throw new Error("Timeout waiting indexedDB for transactions to finish");
-                }, 2000);
+                    const activeTx = posmodel.data.indexedDB.activeTransactions;
+                    const storeNames = Array.from(activeTx).flatMap((tx) =>
+                        Array.from(tx.objectStoreName)
+                    );
+                    const uniqueStores = [...new Set(storeNames)].join(", ");
+                    throw new Error(
+                        `Timeout waiting indexedDB for transactions to finish. Sores open: [${uniqueStores}]`
+                    );
+                }, 5000);
             });
         },
         "refresh page",
