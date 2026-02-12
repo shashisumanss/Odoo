@@ -1,0 +1,27 @@
+.s_age_verification_popup[data-vcss='001'] {
+    .modal {
+        // always appear on top in case of multiple popups
+        z-index: 9999 !important;
+    }
+}
+
+@mixin age-blur-overlay {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.2);
+    backdrop-filter: blur(16px);
+    z-index: 9998;
+}
+
+body:not(.editor_enable) {
+    #wrapwrap:has([data-age-verification-pending="true"]):has([data-blur-background="true"])::before {
+        @include age-blur-overlay;
+    }
+}
+
+.editor_enable {
+    #wrapwrap:has(.show[data-blur-background="true"])::before {
+        @include age-blur-overlay;
+    }
+}
