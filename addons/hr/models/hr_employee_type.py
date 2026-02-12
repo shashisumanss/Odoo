@@ -1,11 +1,8 @@
-# -*- coding: utf-8 -*-
-# Part of Odoo. See LICENSE file for full copyright and licensing details.
-
 from odoo import api, fields, models
 
 
-class HrContractType(models.Model):
-    _name = 'hr.contract.type'
+class HrEmployeeType(models.Model):
+    _name = 'hr.employee.type'
     _description = 'Employee Type'
     _order = 'name'
 
@@ -25,8 +22,8 @@ class HrContractType(models.Model):
 
     def _compute_employee_ids(self):
         employees_by_contract_type = {contract_type.id: employees for contract_type, employees in self.env['hr.employee']._read_group(
-            domain=[('contract_type_id', 'in', self.ids)],
-            groupby=['contract_type_id'],
+            domain=[('employee_type_id', 'in', self.ids)],
+            groupby=['employee_type_id'],
             aggregates=['id:recordset'],
         )}
 
