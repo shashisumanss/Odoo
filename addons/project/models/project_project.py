@@ -93,8 +93,8 @@ class ProjectProject(models.Model):
     active = fields.Boolean(default=True, copy=False, export_string_translation=False)
     sequence = fields.Integer(default=10, export_string_translation=False)
     partner_id = fields.Many2one('res.partner', string='Customer', bypass_search_access=True, tracking=True, domain="['|', ('company_id', '=?', company_id), ('company_id', '=', False)]", index='btree_not_null')
-    partner_phone = fields.Char(related='partner_id.phone', export_string_translation=False)
-    partner_email = fields.Char(related='partner_id.email', export_string_translation=False)
+    partner_phone = fields.Char(related='partner_id.phone', readonly=False, export_string_translation=False)
+    partner_email = fields.Char(related='partner_id.email', readonly=False, export_string_translation=False)
     company_id = fields.Many2one('res.company', string='Company', compute="_compute_company_id", inverse="_inverse_company_id", store=True, readonly=False)
     currency_id = fields.Many2one('res.currency', compute="_compute_currency_id", string="Currency", readonly=True, export_string_translation=False)
     analytic_account_balance = fields.Monetary(related="account_id.balance")
@@ -176,19 +176,15 @@ class ProjectProject(models.Model):
         ('done', 'Complete'),
     ], default='to_define', compute='_compute_last_update_status', store=True, readonly=False, required=True, export_string_translation=False)
     last_update_color = fields.Integer(compute='_compute_last_update_color', export_string_translation=False)
-    last_update_progress_percentage = fields.Float(related='last_update_id.progress_percentage', export_string_translation=False)
-    last_update_progress_date = fields.Date(related='last_update_id.date', export_string_translation=False)
     milestone_ids = fields.One2many('project.milestone', 'project_id', copy=True, export_string_translation=False)
-    milestone_count = fields.Integer(compute='_compute_milestone_count', groups='project.group_project_milestone', export_string_translation=False)
-    milestone_count_reached = fields.Integer(compute='_compute_milestone_reached_count', groups='project.group_project_milestone', export_string_translation=False)
+    milestone_count = fields.Integer(compute='_compute_milestone_count', export_string_translation=False)
+    milestone_count_reached = fields.Integer(compute='_compute_milestone_reached_count', export_string_translation=False)
     is_milestone_exceeded = fields.Boolean(compute="_compute_is_milestone_exceeded", search='_search_is_milestone_exceeded', export_string_translation=False)
-    milestone_progress = fields.Integer("Milestones Reached", compute='_compute_milestone_reached_count', groups="project.group_project_milestone", export_string_translation=False)
+    milestone_progress = fields.Integer("Milestones Reached", compute='_compute_milestone_reached_count', export_string_translation=False)
     next_milestone_id = fields.Many2one('project.milestone', compute='_compute_next_milestone_id', groups="project.group_project_milestone", export_string_translation=False)
     can_mark_milestone_as_done = fields.Boolean(compute='_compute_next_milestone_id', groups="project.group_project_milestone", export_string_translation=False)
     is_milestone_deadline_exceeded = fields.Boolean(compute='_compute_next_milestone_id', groups="project.group_project_milestone", export_string_translation=False)
-    next_milestone_status = fields.Char(compute='_compute_next_milestone_info', export_string_translation=False)
-    next_milestone_name = fields.Char(compute='_compute_next_milestone_info', export_string_translation=False)
-    next_milestone_date = fields.Date(compute='_compute_next_milestone_info', export_string_translation=False)
+    next_milestone_status = fields.Char(compute='_compute_next_milestone_info', compute_sudo=True, export_string_translation=False)
     is_template = fields.Boolean(copy=False, export_string_translation=False)
     show_ratings = fields.Boolean(compute='_compute_show_ratings', export_string_translation=False)
     google_map_iframe = fields.Html(compute='_compute_google_map_iframe', sanitize=False, export_string_translation=False)
@@ -211,31 +207,21 @@ class ProjectProject(models.Model):
     @api.depends('next_milestone_id')
     def _compute_next_milestone_info(self):
         for project in self:
-            milestone = project.sudo().next_milestone_id
-            if milestone:
+            if milestone := project.next_milestone_id:
                 project.next_milestone_status = 'off_track' if milestone.is_deadline_exceeded else 'on_track'
-                project.next_milestone_date = milestone.deadline
-                project.next_milestone_name = milestone.name
             else:
                 project.next_milestone_status = False
-                project.next_milestone_name = False
-                project.next_milestone_date = False
 
     @api.depends('partner_id')
     def _compute_google_map_iframe(self):
         for project in self:
-            if not project.partner_id or not project.partner_id.contact_address_complete:
+            if not project.partner_id.contact_address_complete:
                 project.google_map_iframe = False
                 continue
-            address = project.partner_id.contact_address_complete.replace('\n', ', ')
+            address = Markup(project.partner_id.contact_address_complete.replace('\n', ', '))
             iframe_html = f"""
                 <iframe
-                    width="100%"
-                    height="100%"
-                    frameborder="0"
-                    style="border:0"
                     loading="lazy"
-                    allowfullscreen
                     src="https://www.google.com/maps?q={address}&output=embed">
                 </iframe>
             """
@@ -1029,6 +1015,7 @@ class ProjectProject(models.Model):
         return action
 
     def action_open_project_form(self):
+        self.ensure_one()
         return {
             'type': 'ir.actions.act_window',
             'name': self.env._('Project Overview'),
@@ -1329,8 +1316,3 @@ class ProjectProject(models.Model):
         project = self.with_context(**context).copy(default=default)
         project.message_post(body=self.env._("Project created from template %(name)s.", name=self.name))
         return project
-
-    def action_view_milestones(self):
-        action = self.env['ir.actions.act_window']._for_xml_id('project.project_milestone_action')
-        action['display_name'] = self.env._("%(name)s's Milestones", name=self.name)
-        return action

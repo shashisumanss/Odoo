@@ -46,6 +46,7 @@ class ProjectProject(models.Model):
     reinvoiced_sale_order_id = fields.Many2one('sale.order', string='Sales Order', groups='sales_team.group_sale_salesman', copy=False, domain="[('partner_id', '=', partner_id)]", index='btree_not_null',
         help="Products added to stock pickings, whose operation type is configured to generate analytic costs, will be re-invoiced in this sales order if they are set up for it.",
     )
+    actual_margin = fields.Monetary(compute='_compute_actual_margin', export_string_translation=False)
 
     @api.model
     def default_get(self, fields):
@@ -142,6 +143,15 @@ class ProjectProject(models.Model):
     def _compute_display_sales_stat_buttons(self):
         for project in self:
             project.display_sales_stat_buttons = project.allow_billable and project.partner_id
+
+    def _compute_actual_margin(self):
+        margin_per_account = dict(self.env['account.analytic.line']._read_group(
+            domain=[('account_id', 'in', self.account_id.ids)],
+            groupby=['account_id'],
+            aggregates=['amount:sum'],
+        ))
+        for project in self:
+            project.actual_margin = margin_per_account.get(project.account_id.id, 0.0)
 
     def action_customer_preview(self):
         self.ensure_one()
@@ -501,3 +511,11 @@ class ProjectProject(models.Model):
             'allow_billable',
             'from_sale_order_action',
         ]
+
+    def action_actual_margin(self):
+        self.ensure_one()
+        action = self.env['ir.actions.act_window']._for_xml_id('sale_project.action_analytic_reporting_inherit_sale_project')
+        action['display_name'] = self.env._("%(name)s's Actual Analytic Margins", name=self.name)
+        action['context'] = {'search_default_fiscal_date': 1, 'search_default_group_date': 1}
+        action['domain'] = [('account_id', 'in', self.account_id.ids)]
+        return action
