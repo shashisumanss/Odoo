@@ -3,7 +3,7 @@ import { queryFirst, advanceTime, animationFrame, setInputRange } from "@odoo/ho
 import { contains } from "@web/../tests/web_test_helpers";
 import { Plugin } from "@html_editor/plugin";
 import { addPlugin, defineWebsiteModels, setupWebsiteBuilder } from "./website_helpers";
-import { testImg } from "./image_test_helpers";
+import { onRpcReal, testImg } from "./image_test_helpers";
 
 defineWebsiteModels();
 
@@ -496,11 +496,44 @@ test("Should reset crop when removing shape with ratio", async () => {
 
     await selectImageShape("html_builder/geometric/geo_shuriken");
     await waitSidebarUpdated();
-    expect(`:iframe .test-options-target img`).toHaveAttribute("data-aspect-ratio");
+    expect(`:iframe .test-options-target img`).toHaveAttribute("data-aspect-ratio", "1/1");
     // Remove the shape.
     await contains("[data-action-id='setImageShape']").click();
     await waitSidebarUpdated();
     expect(`:iframe .test-options-target img`).not.toHaveAttribute("data-aspect-ratio");
+});
+
+test("Pill shape should have the correct aspect ratio", async () => {
+    onRpcReal("/html_builder/static/image_shapes/geometric_round/geo_round_pill.svg");
+
+    const { waitSidebarUpdated } = await setupWebsiteBuilder(`
+            <div class="test-options-target">
+                ${testImg}
+            </div>
+        `);
+
+    await contains(":iframe .test-options-target img").click();
+    await waitSidebarUpdated();
+
+    await selectImageShape("html_builder/geometric_round/geo_round_pill");
+    await waitSidebarUpdated();
+
+    expect(":iframe .test-options-target img").toHaveAttribute("data-aspect-ratio", "1/2");
+
+    const stretchCheckboxSelector =
+        "[data-action-id='toggleImageShapeRatio'] input[type='checkbox']";
+    expect(stretchCheckboxSelector).not.toBeChecked();
+    await contains(stretchCheckboxSelector).click();
+    await waitSidebarUpdated();
+    expect(":iframe .test-options-target img").toHaveAttribute("data-aspect-ratio", "0/0");
+
+    await contains(stretchCheckboxSelector).click();
+    await waitSidebarUpdated();
+    expect(":iframe .test-options-target img").toHaveAttribute("data-aspect-ratio", "1/2");
+
+    await selectImageShape("html_builder/geometric/geo_shuriken");
+    await waitSidebarUpdated();
+    expect(":iframe .test-options-target img").toHaveAttribute("data-aspect-ratio", "1/1");
 });
 
 test("Should have the correct active shape in the image shape selector", async () => {
