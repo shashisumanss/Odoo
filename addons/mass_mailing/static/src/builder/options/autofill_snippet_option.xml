@@ -1,5 +1,5 @@
 <templates>
-    <t t-name="mass_mailing.dynamicRecordOption">
+    <t t-name="mass_mailing.autofillRecordOption">
         <BuilderRow label="getModelDisplayName()">
             <BuilderMany2One
                 id="'select_record_opt'"
@@ -9,7 +9,7 @@
                 allowUnselect="false"
                 actionParam="{
                     model: getElementDataModel(),
-                    fragmentTemplate: getElementFragmentTemplate(),
+                    fragmentKey: getElementFragmentKey(),
                     }"
                 />
         </BuilderRow>
