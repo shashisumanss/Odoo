@@ -12,6 +12,7 @@ import { rpc } from "@web/core/network/rpc";
 import { memoize } from "@web/core/utils/functions";
 import { withSequence } from "@html_editor/utils/resource";
 import { isBlock, closestBlock } from "@html_editor/utils/blocks";
+import { isContentEditable } from "../../utils/dom_info";
 
 /**
  * @typedef {import("@html_editor/core/selection_plugin").EditorSelection} EditorSelection
@@ -614,8 +615,24 @@ export class LinkPlugin extends Plugin {
             }
         }
         if (!selectionData.documentSelectionIsInEditable) {
+<<<<<<< 9b3907f9a4a9058e8f06a6702567f7ce24751fa5
             const popoverEl = document.querySelector(".o-we-linkpopover");
             if (popoverEl && (!selectionData.documentSelection || popoverEl.contains(selectionData.documentSelection.anchorNode))) {
+||||||| 7462ec423e8b106a5175a71ac009176d16cdf225
+            // note that data-prevent-closing-overlay also used in color picker but link popover
+            // and color picker don't open at the same time so it's ok to query like this
+            const popoverEl = document.querySelector("[data-prevent-closing-overlay=true]");
+            if (popoverEl && (!selectionData.documentSelection || popoverEl.contains(selectionData.documentSelection.anchorNode))) {
+=======
+            // note that data-prevent-closing-overlay also used in color picker but link popover
+            // and color picker don't open at the same time so it's ok to query like this
+            const popoverEl = document.querySelector("[data-prevent-closing-overlay=true]");
+            if (
+                popoverEl &&
+                (!selectionData.documentSelection ||
+                    popoverEl.contains(selectionData.documentSelection.anchorNode))
+            ) {
+>>>>>>> 04ea948c004e7c2aac11c4a98568eaf54ef1bae6
                 return;
             }
             this.linkInDocument = null;
@@ -656,6 +673,7 @@ export class LinkPlugin extends Plugin {
      * @param {EditorSelection} selection
      * @return {boolean}
      */
+<<<<<<< 9b3907f9a4a9058e8f06a6702567f7ce24751fa5
     extendLinkToSelection(linkElement, selection) {
         this.dependencies.split.splitSelection();
         const targetedNodes = this.dependencies.selection.getTargetedNodes();
@@ -663,6 +681,111 @@ export class LinkPlugin extends Plugin {
         while (before !== null && targetedNodes.includes(before)) {
             linkElement.insertBefore(before, linkElement.firstChild);
             before = linkElement.previousSibling;
+||||||| 7462ec423e8b106a5175a71ac009176d16cdf225
+    getOrCreateLink() {
+        const selection = this.dependencies.selection.getEditableSelection();
+        const linkElement = findInSelection(selection, "a");
+        if (linkElement) {
+            if (
+                !linkElement.contains(selection.anchorNode) ||
+                !linkElement.contains(selection.focusNode)
+            ) {
+                this.dependencies.split.splitSelection();
+                const targetedNodes = this.dependencies.selection.getTargetedNodes();
+                let before = linkElement.previousSibling;
+                while (before !== null && targetedNodes.includes(before)) {
+                    linkElement.insertBefore(before, linkElement.firstChild);
+                    before = linkElement.previousSibling;
+                }
+                let after = linkElement.nextSibling;
+                while (after !== null && targetedNodes.includes(after)) {
+                    linkElement.appendChild(after);
+                    after = linkElement.nextSibling;
+                }
+                this.dependencies.selection.setCursorEnd(linkElement);
+                this.dependencies.history.addStep();
+            }
+            return linkElement;
+        } else {
+            // create a new link element
+            this.LinkPopoverState.editing = true;
+            const targetedNodes = this.dependencies.selection.getTargetedNodes();
+            const imageNode = targetedNodes.find((node) => node.tagName === "IMG");
+
+            const link = this.document.createElement("a");
+            if (!selection.isCollapsed) {
+                const content = this.dependencies.selection.extractContent(selection);
+                link.append(content);
+                link.normalize();
+            }
+            this.dependencies.dom.insert(link);
+            if (!imageNode) {
+                this.dependencies.selection.setCursorEnd(link);
+            } else {
+                this.dependencies.selection.setSelection({
+                    anchorNode: link,
+                    anchorOffset: 0,
+                    focusNode: link,
+                    focusOffset: nodeSize(link),
+                });
+            }
+            return link;
+=======
+    getOrCreateLink() {
+        const deepSelection = this.dependencies.selection.getSelectionData().deepEditableSelection;
+        const anchorElement = deepSelection.anchorNode;
+        const focusElement = deepSelection.focusNode;
+        if (anchorElement === focusElement && !isContentEditable(anchorElement)) {
+            return;
+        }
+        const selection = this.dependencies.selection.getEditableSelection();
+        const linkElement = findInSelection(selection, "a");
+        if (linkElement) {
+            if (
+                !linkElement.contains(selection.anchorNode) ||
+                !linkElement.contains(selection.focusNode)
+            ) {
+                this.dependencies.split.splitSelection();
+                const targetedNodes = this.dependencies.selection.getTargetedNodes();
+                let before = linkElement.previousSibling;
+                while (before !== null && targetedNodes.includes(before)) {
+                    linkElement.insertBefore(before, linkElement.firstChild);
+                    before = linkElement.previousSibling;
+                }
+                let after = linkElement.nextSibling;
+                while (after !== null && targetedNodes.includes(after)) {
+                    linkElement.appendChild(after);
+                    after = linkElement.nextSibling;
+                }
+                this.dependencies.selection.setCursorEnd(linkElement);
+                this.dependencies.history.addStep();
+            }
+            return linkElement;
+        } else {
+            // create a new link element
+            this.LinkPopoverState.editing = true;
+            const targetedNodes = this.dependencies.selection.getTargetedNodes();
+            const imageNode = targetedNodes.find((node) => node.tagName === "IMG");
+
+            const link = this.document.createElement("a");
+            if (!selection.isCollapsed) {
+                const content = this.dependencies.selection.extractContent(selection);
+                link.append(content);
+                link.normalize();
+            }
+            this.dependencies.dom.insert(link);
+            if (!imageNode) {
+                this.dependencies.selection.setCursorEnd(link);
+            } else {
+                this.dependencies.selection.setSelection({
+                    anchorNode: link,
+                    anchorOffset: 0,
+                    focusNode: link,
+                    focusOffset: nodeSize(link),
+                });
+            }
+            return link;
+>>>>>>> 04ea948c004e7c2aac11c4a98568eaf54ef1bae6
         }
         let after = linkElement.nextSibling;
         while (after && targetedNodes.includes(after)) {
