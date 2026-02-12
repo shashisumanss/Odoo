@@ -2,6 +2,7 @@
 import * as Dialog from "@point_of_sale/../tests/generic_helpers/dialog_util";
 import { negate } from "@point_of_sale/../tests/generic_helpers/utils";
 import * as Numpad from "@point_of_sale/../tests/generic_helpers/numpad_util";
+import { tick, waitUntil } from "@web/../lib/hoot-dom/helpers/time";
 const { DateTime } = luxon;
 
 export function confirmPopup() {
@@ -116,6 +117,7 @@ export function clickPlanButton() {
             run: "click",
         },
         ...waitRequest(),
+        ...waitForOrdersSync(),
     ];
 }
 export function startPoS() {
@@ -367,4 +369,18 @@ export function selectPresetDateButton(formattedDate) {
         trigger: `.modal-body button:contains("${formattedDate}")`,
         run: "click",
     };
+}
+
+export function waitForOrdersSync() {
+    return [
+        {
+            trigger: "body",
+            content: "Wait for the orders to be synced",
+            timeout: 1000,
+            async run() {
+                await waitUntil(() => !posmodel.syncingOrders.size, { timeout: 500 });
+                await tick();
+            },
+        },
+    ];
 }
