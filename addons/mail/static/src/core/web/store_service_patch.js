@@ -44,7 +44,7 @@ const StorePatch = {
             eager: true,
         });
         this.inbox = fields.One("mail.thread");
-        this.starred = fields.One("mail.thread");
+        this.bookmarkBox = fields.One("mail.thread");
         this.history = fields.One("mail.thread");
     },
     computeGlobalCounter() {
@@ -68,9 +68,9 @@ const StorePatch = {
             id: "inbox",
             model: "mail.box",
         };
-        this.starred = {
-            display_name: _t("Starred messages"),
-            id: "starred",
+        this.bookmarkBox = {
+            display_name: _t("Bookmarks"),
+            id: "bookmarkBox",
             model: "mail.box",
         };
         this.history = {
@@ -156,11 +156,11 @@ const StorePatch = {
             }
         }
     },
-    async unstarAll() {
+    async removeAllBookmarks() {
         // apply the change immediately for faster feedback
-        this.store.starred.counter = 0;
-        this.store.starred.messages = [];
-        await this.env.services.orm.call("mail.message", "unstar_all");
+        this.store.bookmarkBox.counter = 0;
+        this.store.bookmarkBox.messages = [];
+        await this.env.services.orm.call("mail.message", "remove_all_bookmarks");
     },
     handleClickOnLink(ev, thread) {
         const model = ev.target.dataset.oeModel;

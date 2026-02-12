@@ -750,7 +750,10 @@
         <field name="subtype_id" ref="mail.mt_comment"/>
         <field name="author_id" ref="base.partner_demo"/>
     </record>
-    <function model="mail.message" name="toggle_message_starred"
+    <function model="mail.message" name="add_bookmark"
+            eval="[ref('msg_case18_aplicant')]"
+    />
+    <function model="mail.message" name="remove_bookmark"
             eval="[ref('msg_case18_aplicant')]"
     />
     <record id="msg_case_salesman0_aplicant" model="mail.message">
