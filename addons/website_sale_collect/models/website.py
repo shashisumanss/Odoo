@@ -1,6 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from odoo import fields, models
+from odoo.http import request
 
 
 class Website(models.Model):
@@ -29,8 +30,13 @@ class Website(models.Model):
          warehouses."""
         free_qty = super()._get_product_available_qty(product, **kwargs)
         if self.warehouse_id and self.sudo().in_store_dm_id:  # If warehouse is set on website.
-            # Check free quantities in the in-store warehouses.
-            free_qty = max(free_qty, self._get_max_in_store_product_available_qty(product))
+            if request and (cart := request.cart) and (carrier := cart.carrier_id):
+                # Get the free quantity from the selected location.
+                if carrier.delivery_type == 'in_store':
+                    free_qty = product.with_context(warehouse_id=cart.warehouse_id.id).free_qty
+            else:
+                # If no location is selected get the maximum out of available warehouses.
+                free_qty = max(free_qty, self._get_max_in_store_product_available_qty(product))
         return free_qty
 
     def _get_max_in_store_product_available_qty(self, product):

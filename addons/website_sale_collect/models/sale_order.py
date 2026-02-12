@@ -165,14 +165,11 @@ class SaleOrder(models.Model):
                 free_qty -= ol.product_uom_id._compute_quantity(line_qty_in_uom, product.uom_id)
         return insufficient_stock_data
 
-    def _verify_updated_quantity(self, order_line, product_id, new_qty, uom_id, **kwargs):
-        """ Override of `website_sale_stock` to skip the verification when click and collect
-        is activated. The quantity is verified later. """
-        product = self.env['product.product'].browse(product_id)
-        if (
-            product.is_storable
-            and not product.allow_out_of_stock_order
-            and self.website_id.in_store_dm_id
-        ):
-            return new_qty, ''
-        return super()._verify_updated_quantity(order_line, product_id, new_qty, uom_id, **kwargs)
+    def _get_free_qty(self, product):
+        # If warehouse is set on website.
+        if self.warehouse_id and self.website_id.sudo().in_store_dm_id:
+            return max([
+                product.with_context(warehouse_id=wh.id).free_qty
+                for wh in self.website_id.sudo().in_store_dm_id.warehouse_ids
+            ], default=0)
+        return super()._get_free_qty(product)
