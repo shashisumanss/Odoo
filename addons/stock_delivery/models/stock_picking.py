@@ -30,14 +30,7 @@ class StockPicking(models.Model):
     return_label_ids = fields.One2many('ir.attachment', compute='_compute_return_label')
     destination_country_code = fields.Char(related='partner_id.country_id.code', string="Destination Country")
     integration_level = fields.Selection(related='carrier_id.integration_level')
-
-    display_action_confirm_payment_on_delivery = fields.Boolean(
-        compute='_compute_display_action_confirm_payment_on_delivery'
-    )
-    order_amount_on_delivery = fields.Monetary(
-        related='sale_id.amount_on_delivery', currency_field='order_currency_id'
-    )
-    order_currency_id = fields.Many2one(related='sale_id.currency_id')
+    amount_on_delivery = fields.Monetary(compute='_compute_amount_on_delivery')
 
     @api.depends('partner_id', 'carrier_id.max_weight', 'carrier_id.max_volume', 'carrier_id.must_have_tag_ids', 'carrier_id.excluded_tag_ids', 'move_ids.product_id.product_tag_ids', 'move_ids.product_id.weight', 'move_ids.product_id.volume')
     def _compute_allowed_carrier_ids(self):
@@ -65,38 +58,17 @@ class StockPicking(models.Model):
             else:
                 picking.return_label_ids = False
 
-    @api.depends('location_dest_id.usage', 'state', 'sale_id.pending_delivery_transaction_ids')
-    def _compute_display_action_confirm_payment_on_delivery(self):
+    @api.depends(
+        'move_ids.quantity',
+        'move_ids.sale_line_id.product_uom_qty',
+        'move_ids.sale_line_id.price_total',
+    )
+    def _compute_amount_on_delivery(self):
         for picking in self:
-            picking.display_action_confirm_payment_on_delivery = (
-                picking.location_dest_id.usage == 'customer'
-                and picking.state not in {'draft', 'cancel'}
-                and picking.sale_id.pending_delivery_transaction_ids
+            picking.amount_on_delivery = sum(
+                move.quantity / move.sale_line_id.product_uom_qty * move.sale_line_id.price_total
+                for move in picking.move_ids
             )
-
-    def action_confirm_payment_on_delivery(self):
-        """Collect the pending payments of the linked sale order, if any, and log a message on both
-        the current picking and the linked sale order to trace the action.
-
-        Note: `self.ensure_one()`
-
-        :raises UserError: If the picking is not linked to a sale order.
-        :raises UserError: If no pending delivery transaction is found.
-        :return: An action dict to display a notification.
-        :rtype: dict
-        """
-        self.ensure_one()
-        if not self.sale_id:
-            raise UserError(self.env._("The picking is not linked to a sale order."))
-
-        res = self.sale_id.action_confirm_payment_on_delivery(
-            message=self.env._("Payment collected on the delivery of %s.", self._get_html_link())
-        )
-        self.message_post(
-            body=self.env._("Payment collected for %s.", self.sale_id._get_html_link())
-        )
-
-        return res
 
     def get_multiple_carrier_tracking(self):
         self.ensure_one()
@@ -109,6 +81,55 @@ class StockPicking(models.Model):
     def _cal_weight(self):
         for picking in self:
             picking.weight = sum(move.weight for move in picking.move_ids if move.state != 'cancel')
+
+    def _pre_action_done_hook(self):
+        res = super()._pre_action_done_hook()
+        next_picking_pending_payment = self.filtered('sale_id.pending_delivery_transaction_ids')[:1]
+        if res is not True and not next_picking_pending_payment:
+            return res
+
+        # Since each picking will require to collect a different amount. We loop over each taking
+        # care of one payment at the time.
+        wizard = self.env['pay.on.delivery'].create({'picking_id': next_picking_pending_payment.id})
+        return {
+            'name': self.env._("Pay on Delivery"),
+            'type': 'ir.actions.act_window',
+            'res_model': 'pay.on.delivery',
+            'view_mode': 'form',
+            'views': [(False, 'form')],
+            'target': 'new',
+            'res_id': wizard.id,
+            'context': self.env.context,
+        }
+
+    def action_confirm_payment_on_delivery(self):
+        """Collect the pending payments of the linked sale order, if any, and log a message on both
+        the current picking and the linked sale order to trace the action.
+
+        :raises UserError: If the picking is not linked to a sale order.
+        :raises UserError: If no pending delivery transaction is found.
+        :return: An action dict to display a success notification.
+        :rtype: dict
+        """
+        if not self.sale_id:
+            raise UserError(self.env._("The picking is not linked to a sale order."))
+
+        res = {}
+        for order, pickings in self.grouped('sale_id').items():
+            res = order.action_confirm_payment_on_delivery(
+                message=self.env._(
+                    "Payment collected on the delivery of %(pickings)s.",
+                    pickings=Markup(", ").join(picking._get_html_link() for picking in pickings),
+                )
+            )
+
+            message_body = self.env._(
+                "Payment collected for %(order)s.", order=order._get_html_link()
+            )
+            for picking in pickings:
+                picking.message_post(body=message_body)
+
+        return res
 
     def button_validate(self):
         res = super().button_validate()

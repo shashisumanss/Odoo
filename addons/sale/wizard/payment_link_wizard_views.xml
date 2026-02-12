@@ -26,6 +26,7 @@
                     role="alert"
                     invisible="not amount_pending"
                 >
+                    A payment amounting
                     <field name="amount_pending" readonly="True" widget="monetary"/>
                     is pending confirmation.
                 </div>

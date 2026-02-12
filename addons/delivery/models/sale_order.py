@@ -59,9 +59,14 @@ class SaleOrder(models.Model):
             order.pending_delivery_transaction_ids = order.transaction_ids.filtered_domain(domain)
 
     @api.depends('pending_delivery_transaction_ids')
+    @api.depends_context('delivered_states')
     def _compute_amount_on_delivery(self):
+        qty_delivered_by_line = self.order_line._prepare_qty_delivered()
         for order in self:
-            order.amount_on_delivery = order.pending_delivery_transaction_ids._get_last().amount
+            order.amount_on_delivery = sum(
+                qty_delivered_by_line.get(line, 0) / line.product_uom_qty * line.price_total
+                for line in order.order_line
+            )
 
     @api.onchange('order_line', 'partner_id', 'partner_shipping_id')
     def onchange_order_line(self):
@@ -127,7 +132,8 @@ class SaleOrder(models.Model):
         :rtype: dict
         """
         self.ensure_one()
-        if country:
+        if zip_code:
+            assert country  # country is required if zip_code is provided.
             partner_address = self.env['res.partner'].new({
                 'active': False,
                 'country_id': country.id,
@@ -151,15 +157,8 @@ class SaleOrder(models.Model):
         view_id = self.env.ref('delivery.choose_delivery_carrier_view_form').id
         if self.env.context.get('carrier_recompute'):
             name = _('Update shipping cost')
-            carrier = self.carrier_id
         else:
             name = _('Add a delivery method')
-            shipping_partner_id = self.with_company(self.company_id).partner_shipping_id
-            carrier_property = (
-                shipping_partner_id.property_delivery_carrier_id
-                or shipping_partner_id.commercial_partner_id.property_delivery_carrier_id
-            )
-            carrier = carrier_property.available_carriers(self.partner_shipping_id, self)
         return {
             'name': name,
             'type': 'ir.actions.act_window',
@@ -170,9 +169,9 @@ class SaleOrder(models.Model):
             'target': 'new',
             'context': {
                 'default_order_id': self.id,
-                'default_carrier_id': carrier.id,
-                'default_total_weight': self._get_estimated_weight()
-            }
+                'default_carrier_id': self.carrier_id,
+                'default_total_weight': self._get_estimated_weight(),
+            },
         }
 
     def _action_confirm(self):
@@ -233,21 +232,26 @@ class SaleOrder(models.Model):
         :return: An action dict to display a notification of confirmation.
         :rtype: dict
         """
-        if not self.pending_delivery_transaction_ids:
-            raise UserError(self.env._("No pending transaction found."))
+        last_txs = self.env['payment.transaction']
+        for order in self:
+            if not (last_tx := order.pending_delivery_transaction_ids._get_last()):
+                raise UserError(self.env._("No pending transaction found."))
 
-        last_tx = self.pending_delivery_transaction_ids._get_last()
-        last_tx._set_done()
-        if other_txs := self.pending_delivery_transaction_ids - last_tx:
-            other_txs._set_canceled(
-                state_message=self.env._(
-                    "Canceled in favor of transaction %s", last_tx.display_name
+            last_txs |= last_tx
+            if other_txs := order.pending_delivery_transaction_ids - last_tx:
+                other_txs._set_canceled(
+                    state_message=order.env._(
+                        "Canceled in favor of transaction %(last_tx)s", last_tx=last_tx.display_name
+                    )
                 )
-            )
 
+        last_txs._set_done()
         self.pending_delivery_transaction_ids._post_process()
+        # `pending_delivery_transaction_ids` depends on `transaction_ids` which haven't changed just
+        # because we post_process them. Therefore, we force the recomputation on the next access.
+        self.invalidate_recordset(('pending_delivery_transaction_ids',), flush=False)
         if message:
-            last_tx._log_message_on_linked_documents(message)
+            last_txs._log_message_on_linked_documents(message)
 
         return {
             'type': 'ir.actions.client',
