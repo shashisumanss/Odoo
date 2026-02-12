@@ -28,7 +28,7 @@ export class ImageSavePlugin extends Plugin {
         before_save_handlers: this.savePendingImages.bind(this),
 
         ...(this.config.dropImageAsAttachment && {
-            added_image_handlers: (img) => img.classList.add("o_b64_image_to_save"),
+            on_added_image_handlers: (img) => img.classList.add("o_b64_image_to_save"),
         }),
     };
 
@@ -246,7 +246,7 @@ export class ImageSavePlugin extends Plugin {
                 el.setAttribute("srcset", srcset.join(", "));
             }
         }
-        this.dispatchTo("on_image_saved_handlers", { imageEl: el });
+        this.trigger("on_image_saved_handlers", { imageEl: el });
     }
 
     getImageBase64Payload(el) {

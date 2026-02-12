@@ -64073,7 +64073,7 @@ class Model extends EventBus {
         for (const command of commands) {
             const previousStatus = this.status;
             this.status = 2 /* Status.RunningCore */;
-            this.dispatchToHandlers(this.statefulUIPlugins, command);
+            this.triggerHandlers(this.statefulUIPlugins, command);
             this.status = previousStatus;
         }
         this.finalize();
@@ -64086,7 +64086,7 @@ class Model extends EventBus {
                 const result = this.checkDispatchAllowedRemoteCommand(command);
                 if (!result.isSuccessful) {
                     // core views plugins need to be invalidated
-                    this.dispatchToHandlers(this.coreHandlers, {
+                    this.triggerHandlers(this.coreHandlers, {
                         type: "UNDO",
                         commands: [command],
                     });
