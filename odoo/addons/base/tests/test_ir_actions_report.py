@@ -2,11 +2,15 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 import io
 import logging
+
+from odoo.tests.common import tagged, TransactionCase, HttpCase, save_test_file
+from odoo.tools import file_open
+from odoo.addons.base.models.ir_actions_report import _split_table
+from lxml import etree
 from base64 import b64decode
 from unittest import skipIf
 
-import odoo
-import odoo.tests
+_logger = logging.getLogger(__name__)
 
 try:
     from pdfminer.converter import PDFPageAggregator
@@ -21,9 +25,48 @@ except ImportError:
 
 _logger = logging.getLogger(__name__)
 
+# Some paper format examples
+PAPER_SIZES = {
+    (842, 1190): 'A3',
+    (595, 842): 'A4',
+    (420, 595): 'A5',
+    (297, 420): 'A6',
+    (612, 792): 'Letter',
+    (612, 1008): 'Legal',
+    (792, 1224): 'Ledger',
+}
 
-@odoo.tests.tagged('post_install', '-at_install', 'post_install_l10n')
-class TestReports(odoo.tests.TransactionCase):
+def cleanup_string(s):
+    return ''.join(s.split())
+
+
+@tagged('at_install', '-post_install')
+class TestSplitTable(TransactionCase):
+    def test_split_table(self):
+        # NOTE: All the tests's xml are in split_table/ relative to this file
+        CASES = (
+            ("Table's len is equal to max_rows and should not be split", "simple", "simple", 3),
+            ("Table's len is greater to max_rows and should not be split", "simple", "simple", 4),
+            ("max_rows is 1 and every table should be split", "simple", "simple.split1", 1),
+            ("max_row is 2 and the table should be split", "simple", "simple.split2", 2),
+            ("Nested tables should be split", "nested", "nested.split2", 2),
+            ("Nested tables at the start should be split", "first_nested", "first_nested.split2", 2),
+            ("Attributes should be copied", "copy_attributes", "copy_attributes.split1", 1),
+        )
+
+        for description, actual, expected, max_rows in CASES:
+            with self.subTest(description), \
+                file_open(f"base/tests/split_table/{actual}.xml") as actual, \
+                file_open(f"base/tests/split_table/{expected}.xml") as expected:
+
+                tree = etree.fromstring(actual.read())
+                _split_table(tree, max_rows)
+                processed = etree.tostring(tree, encoding='unicode')
+                self.assertEqual(cleanup_string(processed), cleanup_string(expected.read()))
+
+
+@tagged('post_install', '-at_install', 'post_install_l10n')
+class TestReports(TransactionCase):
     def test_reports(self):
         invoice_domain = [('move_type', 'in', ('out_invoice', 'out_refund', 'out_receipt', 'in_invoice', 'in_refund', 'in_receipt'))]
         specific_model_domains = {
@@ -119,17 +162,6 @@ class TestReports(odoo.tests.TransactionCase):
         self.assertEqual(pdf[0], b"2")
 
 
-# Some paper format examples
-PAPER_SIZES = {
-    (842, 1190): 'A3',
-    (595, 842): 'A4',
-    (420, 595): 'A5',
-    (297, 420): 'A6',
-    (612, 792): 'Letter',
-    (612, 1008): 'Legal',
-    (792, 1224): 'Ledger',
-}
-
 class Box:
     """
     Utility class to help assertions
@@ -179,7 +211,7 @@ class Box:
 
 
 @skipIf(pdfminer is False, "pdfminer not installed")
-class TestReportsRenderingCommon(odoo.tests.HttpCase):
+class TestReportsRenderingCommon(HttpCase):
 
     def setUp(self):
         super().setUp()
@@ -272,7 +304,7 @@ class TestReportsRenderingCommon(odoo.tests.HttpCase):
 
     def save_pdf(self):
         assert self.last_pdf_content
-        odoo.tests.save_test_file(self._testMethodName, self.last_pdf_content, 'pdf_', 'pdf', document_type='Report PDF', logger=_logger)
+        save_test_file(self._testMethodName, self.last_pdf_content, 'pdf_', 'pdf', document_type='Report PDF', logger=_logger)
 
     def _get_pdf_pages(self, pdf_content):
         ioBytes = io.BytesIO(pdf_content)
@@ -331,7 +363,7 @@ class TestReportsRenderingCommon(odoo.tests.HttpCase):
             )
 
 
-@odoo.tests.tagged('post_install', '-at_install', 'pdf_rendering')
+@tagged('post_install', '-at_install', 'pdf_rendering')
 class TestReportsRendering(TestReportsRenderingCommon):
     """
         This test aims to test as much as possible the current pdf rendering,
@@ -602,7 +634,7 @@ class TestReportsRendering(TestReportsRenderingCommon):
         ])
 
 
-@odoo.tests.tagged('post_install', '-at_install', '-standard', 'pdf_rendering')
+@tagged('post_install', '-at_install', '-standard', 'pdf_rendering')
 class TestReportsRenderingLimitations(TestReportsRenderingCommon):
     def test_no_clip(self):
         """
@@ -632,8 +664,7 @@ class TestReportsRenderingLimitations(TestReportsRenderingCommon):
         self.assertGreaterEqual(content.top, header.end_top, "EXISTING LIMITATION: large header shouldn't overflow on body, but they do")
 
 
-@odoo.tests.tagged('post_install', '-at_install')
-class TestAggregatePdfReports(odoo.tests.HttpCase):
+class TestAggregatePdfReports(HttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()

@@ -1,10 +1,10 @@
 from odoo import Command
+from odoo.tests import tagged, TransactionCase
 from odoo.exceptions import ValidationError
-from odoo.tests import common
 
 
-@common.tagged('at_install', '-post_install', 'groups')
-class TestGroupsOdoo(common.TransactionCase):
+@tagged('at_install', '-post_install', 'groups')
+class TestGroupsOdoo(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
