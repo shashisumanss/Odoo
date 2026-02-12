@@ -666,7 +666,7 @@ class ProjectProject(models.Model):
             ('move_id.move_type', 'in', self.env['account.move'].get_sale_types()),
             ('parent_state', 'in', ['draft', 'posted']),
             ('price_subtotal', '!=', 0),
-            ('is_downpayment', '=', False),
+            ('display_type', '!=', 'downpayment'),
             ('id', 'not in', included_invoice_line_ids),
         ])
 
