@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates id="template" xml:space="preserve">
     <t t-name="point_of_sale.NoteButton">
-        <t t-if="!(this.env.isSmall and pos.getOrder()?.isEmpty())">
         <button
             t-attf-class="control-button btn btn-lg {{this.props.class}} flex-shrink-0 text-md-center"
             t-att-disabled="pos.getOrder()?.isEmpty()" t-on-click="onClick">
@@ -12,6 +11,5 @@
             </t>
             <span t-attf-class="{{this.props.icon ? 'd-md-flex flex-md-column align-items-center h-md-50 pt-md-2 lh-sm' : ''}}" t-esc="this.props.label"/>
         </button>
-        </t>
     </t>
 </templates>
