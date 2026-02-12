@@ -667,7 +667,7 @@ class MailMessage(models.Model):
 
         if message.model and message.res_id:
             thread_su = self.env[message.model].browse(message.res_id).sudo()
-            access_mode = thread_su._mail_get_operation_for_mail_message_operation(mode)[thread_su]
+            access_mode = thread_su._mail_get_operation_for_mail_message_operation(mode).get(thread_su)
             if access_mode and self.env[message.model]._get_thread_with_access(message.res_id, mode=access_mode, **kwargs):
                 return message
 

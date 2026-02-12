@@ -34,7 +34,20 @@ class PortalThreadController(ThreadController):
         }
 
         def can_react(thread):
-            has_access = cls._get_thread_with_access_for_post(thread._name, thread.id, **kwargs)
+            thread_su = request.env[thread._name].sudo().browse(int(thread.id))
+            reaction_access_mode = (
+                thread_su._mail_message_reaction_access
+                if hasattr(thread_su, "_mail_message_reaction_access")
+                else "create"
+            )
+            access_mode = thread_su._mail_get_operation_for_mail_message_operation(
+                reaction_access_mode
+            ).get(thread_su)
+            if not access_mode:
+                return False
+            has_access = cls._get_thread_with_access(
+                thread._name, thread.id, mode=access_mode, **kwargs
+            )
             if request.env.user._is_public():
                 return bool(has_access and portal_partner_by_thread.get(thread))
             return bool(has_access)

@@ -5,7 +5,8 @@ registerMessageAction("create-or-view-thread", {
     condition: ({ message, store, thread }) =>
         message.thread?.eq(thread) &&
         message.channel_id?.hasSubChannelFeature &&
-        store.self_user?.share === false,
+        store.self_user?.share === false &&
+        message.channel_id?.canCreateSubChannels,
     icon: "fa fa-comments-o",
     onSelected: ({ message }) => {
         if (message.linkedSubChannel) {

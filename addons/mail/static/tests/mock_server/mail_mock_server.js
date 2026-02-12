@@ -1138,7 +1138,11 @@ function _process_request_for_all(store, name, params, context = {}) {
         store.resolve_data_request({ channel: mailDataHelpers.Store.one(channelId) });
     }
     if (name === "/discuss/create_channel") {
-        const channelId = DiscussChannel._create_channel(params.name, params.group_id);
+        const channelId = DiscussChannel._create_channel(
+            params.name,
+            params.group_id,
+            params.is_readonly
+        );
         store.resolve_data_request({ channel: mailDataHelpers.Store.one(channelId) });
     }
     if (name === "/discuss/create_group") {

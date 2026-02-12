@@ -12,7 +12,18 @@ class MessageReactionController(ThreadController):
     @http.route("/mail/message/reaction", methods=["POST"], type="jsonrpc", auth="public")
     @add_guest_to_context
     def mail_message_reaction(self, message_id, content, action, **kwargs):
-        message = self._get_message_with_access(int(message_id), mode="create", **kwargs)
+        message_su = request.env["mail.message"].sudo().browse(int(message_id)).exists()
+        if not message_su:
+            raise NotFound()
+        thread_model = request.env[message_su.model]
+        reaction_access_mode = (
+            thread_model._mail_message_reaction_access
+            if hasattr(thread_model, "_mail_message_reaction_access")
+            else "create"
+        )
+        message = self._get_message_with_access(
+            int(message_id), mode=reaction_access_mode, **kwargs
+        )
         if not message:
             raise NotFound()
         partner, guest = self._get_reaction_author(message, **kwargs)
