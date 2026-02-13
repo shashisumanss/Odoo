@@ -225,7 +225,7 @@ class ProjectProject(models.Model):
         }
         if len(all_sale_order_lines) <= 1:
             action_window['res_id'] = all_sale_order_lines.id
-        else:
+        if len(all_sale_order_lines) > 1 or not self.partner_id:
             action_window.update({
                 'domain': [('id', 'in', all_sale_order_lines.ids)],
                 'views': [
