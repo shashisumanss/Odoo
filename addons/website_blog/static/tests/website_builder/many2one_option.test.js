@@ -1,11 +1,62 @@
+import { startServer } from "@mail/../tests/mail_test_helpers";
 import { expect, test } from "@odoo/hoot";
-import { contains, onRpc } from "@web/../tests/web_test_helpers";
+import {
+    contains,
+    defineModels,
+    fields,
+    mockService,
+    models,
+    onRpc,
+} from "@web/../tests/web_test_helpers";
 import {
     defineWebsiteModels,
     setupWebsiteBuilder,
 } from "@website/../tests/builder/website_helpers";
 
+class BlogBlog extends models.Model {
+    _name = "blog.blog";
+    name = fields.Char();
+}
+class BlogPost extends models.Model {
+    _name = "blog.post";
+    name = fields.Char();
+    blog_id = fields.Many2one({ relation: "blog.blog" });
+    recommended_next_post_id = fields.Many2one({ relation: "blog.post" });
+    is_published = fields.Boolean();
+}
 defineWebsiteModels();
+
+/**
+ * Generates HTML markup for a blog post with recommended next article section.
+ *
+ * @param {number} postId - ID of the blog post to render
+ * @param {Object} pyEnv - Python environment containing blog post data
+ * @returns {string} HTML markup for the blog post
+ */
+function getBlogPostMarkup(postId, pyEnv) {
+    const post = pyEnv["blog.post"].read(postId)[0];
+    const nextPostId = post.recommended_next_post_id;
+    const nextPost = nextPostId ? pyEnv["blog.post"].read(nextPostId)[0] : null;
+
+    return `
+        <main>
+            <section id="o_wblog_post_main">
+                <div id="wrap" class="js_blog website_blog">
+                    <div class="o_record_cover_container" data-res-model="blog.post" data-res-id="${
+                        post.id
+                    }">
+                        <h1>${post.name}</h1>
+                        ${
+                            nextPost
+                                ? `<section id="o_wblog_post_footer" data-next-post-id="${nextPost.id}">${nextPost.name}</section>`
+                                : ""
+                        }
+                    </div>
+                </div>
+            </section>
+        </main>
+    `;
+}
 
 test("Change contact oe-many2one-id of a blog author changes other instance of same contact and avatar", async () => {
     onRpc(
@@ -41,4 +92,49 @@ test("Change contact oe-many2one-id of a blog author changes other instance of s
     expect(":iframe span.span-3 > span").toHaveText("The Address of 3"); // author of other post is not changed
     expect(":iframe span.span-4").toHaveText("Hermit");
     expect(":iframe div > img").toHaveAttribute("src", "/web/image/res.partner/1/avatar_1024");
+});
+
+test("Editing the recommended next post option updates recommended_next_post_id", async () => {
+    defineModels([BlogBlog, BlogPost]);
+    mockService("website", {
+        get currentWebsite() {
+            return {
+                default_lang_id: {
+                    code: "en_US",
+                },
+                metadata: {
+                    mainObject: {
+                        id: 3,
+                        model: "blog.post",
+                    },
+                },
+            };
+        },
+    });
+    onRpc("/website/theme_customize_data_get", () => ["website_blog.opt_blog_post_read_next"]);
+    onRpc("blog.post", "write", ({ args }) => {
+        expect.step(`write ${args[1].recommended_next_post_id}`);
+    });
+
+    const pyEnv = await startServer();
+    const blogId = pyEnv["blog.blog"].create({ name: "Blog Test" });
+    const blogData = { blog_id: blogId, is_published: true };
+    const [post1, post2, post3] = pyEnv["blog.post"].create([
+        { name: "Post 1", ...blogData },
+        { name: "Post 2", ...blogData },
+        { name: "Post 3", ...blogData },
+    ]);
+
+    pyEnv["blog.post"].write(post3, { recommended_next_post_id: post1 });
+    pyEnv["website"].create({});
+
+    await setupWebsiteBuilder(getBlogPostMarkup(post3, pyEnv), { hasToCreateWebsite: false });
+
+    await contains("[data-name='customize']").click();
+    await contains("[data-label='Recommended Post'] .o_select_menu_toggler").click();
+    await contains(".o-dropdown-item:contains('Post 2')").click();
+    expect.verifySteps([`write ${post2}`]);
+
+    await contains(".o-hb-btn[aria-label='Unselect']").click();
+    expect.verifySteps([`write ${false}`]);
 });
