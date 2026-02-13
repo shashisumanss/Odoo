@@ -18,6 +18,7 @@ from lxml import etree, html
 from urllib.parse import urlparse
 from werkzeug import urls
 
+from odoo.addons.website.structure_data_defination import SchemaBuilder
 from odoo import api, fields, models, tools, release
 from odoo.addons.website.models.ir_http import sitemap_qs2dom
 from odoo.addons.website.tools import similarity_score, text_from_html, get_base_domain
@@ -2410,3 +2411,108 @@ class Website(models.CachedModel):
             and menu.url not in ('/', '', '#')
             and not menu.url.startswith(('/?', '/#', ' '))
         )
+
+    @api.model
+    def organization_structured_data(self, company, with_id=False):
+        """
+        Generate structured data for the organization.
+
+        Args:
+            company (res.company): The company for which to generate structured data
+            with_id (bool): Whether to include @id reference
+
+        Returns:
+            SchemaBuilder: The structured data schema builder for the organization
+        """
+        return self.base_company_structured_data(company, "Organization", with_id)
+
+    @api.model
+    def base_company_structured_data(self, company, schema_type, with_id=False):
+        """
+        Generate base structured data for company/organization.
+
+        Args:
+            company (res.company): The company for which to generate structured data
+            schema_type (str): Schema.org type (e.g., "Organization", "LocalBusiness")
+            with_id (bool): Whether to include @id reference
+
+        Returns:
+            SchemaBuilder or False: The structured data schema builder, or False if no company
+        """
+        if not company:
+            return False
+        base_url = company.website_id.get_base_url()
+        org = SchemaBuilder(schema_type, name=company.name, url=base_url)
+
+        if with_id:
+            org.set(id=f"{base_url}/#{schema_type.lower()}")
+
+        same_as = list(filter(None, [
+            company.social_facebook,
+            company.social_linkedin,
+            company.social_twitter,
+            company.social_instagram,
+            company.social_tiktok,
+            company.social_youtube,
+            company.social_github,
+            company.social_discord,
+        ]))
+
+        if same_as:
+            org.set(same_as=same_as)
+
+        logo_url = f"{base_url}/logo.png?company={company.id}"
+        org.add_nested(logo=SchemaBuilder("ImageObject", url=logo_url))
+
+        return org
+
+    @api.model
+    def contact_structured_data(self, company):
+        """
+        Generate structured data for the contact point of a company.
+
+        Args:
+            company (res.company): The company for which to generate contact point structured data
+
+        Returns:
+            SchemaBuilder or None: The structured data schema builder for the contact point
+        """
+        if not company:
+            return None
+        telephone = (company.phone or '').strip() or None
+        email = (company.email or '').strip() or None
+        if telephone or email:
+            return SchemaBuilder("ContactPoint", telephone=telephone, email=email)
+        return None
+
+    @api.model
+    def postal_address_structured_data(self, company):
+        """
+        Generate structured data for the postal address of a company.
+
+        Args:
+            company (res.company): The company for which to generate postal address structured data
+
+        Returns:
+            SchemaBuilder or None: The structured data schema builder for the postal address
+        """
+        if not company:
+            return None
+
+        street = (company.street or '').strip() or None
+        street2 = (company.street2 or '').strip() or None
+        city = (company.city or '').strip() or None
+        zip_code = (company.zip or '').strip() or None
+        state = company.state_id.code if company.state_id else None
+        country = company.country_id.code if company.country_id else None
+
+        if any([street, street2, city, zip_code, state, country]):
+            return SchemaBuilder(
+                "PostalAddress",
+                street_address=" ".join(filter(None, [street, street2])),
+                address_locality=city,
+                postal_code=zip_code,
+                address_region=state,
+                address_country=country,
+            )
+        return None
