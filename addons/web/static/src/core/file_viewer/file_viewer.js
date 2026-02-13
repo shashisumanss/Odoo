@@ -349,4 +349,8 @@ export class FileViewer extends Component {
                 </html>`);
         printWindow.document.close();
     }
+
+    onClickUnlink() {
+        this.state.file.remove();
+    }
 }
