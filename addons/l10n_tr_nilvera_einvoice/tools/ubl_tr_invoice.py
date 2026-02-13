@@ -45,7 +45,7 @@ TrInvoice = {
     'cac:OrderReference': cac.OrderReference,
     'cac:BillingReference': cac.BillingReference,
     'cac:DespatchDocumentReference': cac.DocumentReference,
-    'cac:AdditionalDocumentReference': cac.DocumentReference,
+    'cac:AdditionalDocumentReference': cac.InvoiceDocumentReference,
     'cac:Signature': cac.Signature,
     'cac:AccountingSupplierParty': cac.SupplierParty,
     'cac:AccountingCustomerParty': cac.CustomerParty,
