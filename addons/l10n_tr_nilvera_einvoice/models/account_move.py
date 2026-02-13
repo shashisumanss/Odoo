@@ -103,6 +103,18 @@ class AccountMove(models.Model):
         string="Partner Nilvera Status",
         related='partner_id.l10n_tr_nilvera_customer_status',
     )
+    l10n_tr_public_spending_unit_id = fields.Many2one(comodel_name='res.partner',
+                                                   string='Public Spending Unit',
+                                                   store=True,
+                                                   compute='_compute_l10n_tr_public_spending_unit_id')
+
+    @api.depends('move_type', 'l10n_tr_gib_invoice_scenario')
+    def _compute_l10n_tr_public_spending_unit_id(self):
+        public_scenario_invoices = self.filtered(lambda r: r.move_type == 'out_invoice'
+                                                 and r.l10n_tr_gib_invoice_scenario == 'KAMU')
+        (self - public_scenario_invoices).l10n_tr_public_spending_unit_id = False
+        for record in public_scenario_invoices.filtered(lambda r: not r.l10n_tr_public_spending_unit_id):
+            record.l10n_tr_public_spending_unit_id = record.partner_id
 
     @api.depends("l10n_tr_gib_invoice_scenario", "l10n_tr_gib_invoice_type", "l10n_tr_is_export_invoice")
     def _compute_l10n_tr_exemption_code_domain_list(self):

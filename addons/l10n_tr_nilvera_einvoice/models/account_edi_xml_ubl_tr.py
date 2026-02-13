@@ -137,13 +137,22 @@ class AccountEdiXmlUblTr(models.AbstractModel):
         :param document_node: dict representing the invoice XML structure to modify.
         :param vals: dict containing invoice-related values, including 'invoice'.
         """
+        partner = False
+        party_type_identification = False
         if vals['invoice'].l10n_tr_is_export_invoice:
-            buyer_party_node = self._get_party_node({**vals, 'partner': vals['customer'], 'role': 'buyer'})
-            buyer_party_node['cac:PartyIdentification'] = [{'cbc:ID': {
+            partner = vals['customer']
+            party_type_identification = [{'cbc:ID': {
                 '_text': 'EXPORT',
                 'schemeID': 'PARTYTYPE',
                 },
             }]
+        elif vals['invoice'].l10n_tr_gib_invoice_scenario == 'KAMU':
+            partner = vals['invoice'].l10n_tr_public_spending_unit_id
+
+        if partner:
+            buyer_party_node = self._get_party_node({**vals, 'partner': partner, 'role': 'buyer'})
+            if party_type_identification:
+                buyer_party_node['cac:PartyIdentification'] = party_type_identification
             document_node['cac:BuyerCustomerParty'] = {'cac:Party': buyer_party_node}
 
     def _add_invoice_delivery_nodes(self, document_node, vals):
