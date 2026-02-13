@@ -1,12 +1,27 @@
+<<<<<<< 0b820560086209e0b472a9fde7205e7edde95dc7
 import { describe, expect, test } from "@odoo/hoot";
 import { click, tick, waitFor, waitForNone } from "@odoo/hoot-dom";
 import { setupEditor } from "./_helpers/editor";
+||||||| c531f7c0c0230149bba28653cf51bfb97789362f
+import { expect, test, describe } from "@odoo/hoot";
+import { click, tick, waitFor } from "@odoo/hoot-dom";
+import { setupEditor } from "./_helpers/editor";
+=======
+import { expect, test, describe } from "@odoo/hoot";
+import { click, tick, waitFor } from "@odoo/hoot-dom";
+import { setupEditor, testEditor } from "./_helpers/editor";
+>>>>>>> 551c181f611179ce4ce145500059fcd363d53a30
 import { animationFrame } from "@odoo/hoot-mock";
 import { getContent, setContent, setSelection } from "./_helpers/selection";
 import { splitBlock, undo } from "./_helpers/user_actions";
 import { contains } from "@web/../tests/web_test_helpers";
 import { expectElementCount } from "./_helpers/ui_expectations";
+<<<<<<< 0b820560086209e0b472a9fde7205e7edde95dc7
 import { execCommand } from "./_helpers/userCommands";
+||||||| c531f7c0c0230149bba28653cf51bfb97789362f
+=======
+import { unformat } from "./_helpers/format";
+>>>>>>> 551c181f611179ce4ce145500059fcd363d53a30
 
 test("icon toolbar is displayed", async () => {
     const { el } = await setupEditor(`<p><span class="fa fa-glass"></span></p>`);
@@ -441,4 +456,19 @@ test("should insert two empty paragraphs when Enter is pressed twice before the 
     expect(getContent(el)).toBe(
         `<p><br></p><p><br></p><p>\ufeff[]<span class="fa fa-glass" contenteditable="false">\u200B</span>\ufeff</p>`
     );
+});
+
+test("should wrap icons in feff when under list item", async () => {
+    await testEditor({
+        contentBefore: unformat(`
+                <ul>
+                    <li><span class="fa fa-glass" contenteditable="false"></span></li>
+                </ul>
+            `),
+        contentBeforeEdit: unformat(`
+            <ul>
+                <li>\ufeff<span class="fa fa-glass" contenteditable="false">\u200B</span>\ufeff</li>
+            </ul>
+        `),
+    });
 });
