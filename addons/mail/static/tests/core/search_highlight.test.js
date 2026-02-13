@@ -130,6 +130,9 @@ test("Display highlighted search in chatter", async () => {
     await insertText(".o_searchview_input", "empty");
     triggerHotkey("Enter");
     await contains(`.o-mail-SearchMessageResult .o-mail-Message span.${HIGHLIGHT_CLASS}`);
+    await insertText(".o_searchview_input", "mitchell", { replace: true });
+    triggerHotkey("Enter");
+    await contains(`.o-mail-SearchMessageResult .o-mail-Message-author span.${HIGHLIGHT_CLASS}`);
 });
 
 test("Display multiple highlighted search in chatter", async () => {
