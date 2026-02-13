@@ -337,6 +337,14 @@ class TestUi(TestPointOfSaleHttpCommon, OnlinePaymentCommon):
         self.assertEqual(order.state, "draft", "The order should still be in draft state.")
         self.assertEqual(len(order.payment_ids), 0, "There should be no payment line in the order.")
 
+    def test_payment_method_sequence(self):
+        _, payment_method_ids = self.pos_config._create_journal_and_payment_methods()
+        self.pos_config.payment_method_ids = [Command.set(payment_method_ids)]
+        methods = self.pos_config.payment_method_ids
+        self.assertEqual(methods[0].name, 'Cash')
+        self.assertEqual(methods[1].name, 'Bank')
+        self.assertEqual(methods[2].name, 'Online payment')
+
     @classmethod
     def tearDownClass(cls):
         # Restore company values after the tests
