@@ -251,7 +251,6 @@ export function formatDuration(value, options = {}) {
         });
         formattedValue = formattedValue.trim();
     }
-
     return `${isNegative ? "-" : ""}${formattedValue}`;
 }
 formatDuration.extractOptions = ({ options }) => ({

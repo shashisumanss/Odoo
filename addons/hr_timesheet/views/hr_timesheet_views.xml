@@ -5,7 +5,7 @@
             <field name="name">account.analytic.line.list.hr_timesheet</field>
             <field name="model">account.analytic.line</field>
             <field name="arch" type="xml">
-                <list editable="top" string="Timesheet Activities" sample="1" decoration-muted="readonly_timesheet == True">
+                <list editable="top" string="Timesheet Activities" sample="1" decoration-muted="readonly_timesheet == True" decoration-warning="not project_id">
                     <field name="readonly_timesheet" column_invisible="True"/>
                     <field name="date" readonly="readonly_timesheet"/>
                     <field name="employee_id" column_invisible="True" readonly="readonly_timesheet"/>
@@ -396,7 +396,7 @@
             <field name="path">timesheets</field>
             <field name="res_model">account.analytic.line</field>
             <field name="view_mode">list,form,kanban,pivot,graph</field>
-            <field name="domain">[('project_id', '!=', False), ('user_id', '=', uid)]</field>
+            <field name="domain">[('user_id', '=', uid)]</field>
             <field name="context">{
                 "search_default_week":1,
                 "is_timesheet": 1,
