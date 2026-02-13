@@ -1,3 +1,4 @@
+import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import {
     Many2ManyTagsAvatarUserField,
@@ -45,6 +46,10 @@ export class KanbanMany2ManyTagsAvatarEmployeeField extends EmployeeFieldRelatio
             super.displayAvatarCard(record)
         );
     }
+
+    get placeholder() {
+        return _t("Search employee...");
+    }
 }
 
 export const kanbanMany2ManyTagsAvatarEmployeeField = {
@@ -56,7 +61,6 @@ export const kanbanMany2ManyTagsAvatarEmployeeField = {
     ],
     extractProps: (fieldInfo, dynamicInfo) => ({
         ...kanbanMany2ManyTagsAvatarUserField.extractProps(fieldInfo, dynamicInfo),
-        relation: fieldInfo.options?.relation,
     }),
 };
 
