@@ -199,10 +199,10 @@ export class MessagingMenu extends Component {
         ) {
             this.store.inbox.setAsDiscussThread();
         }
-        if (this.store.discuss.activeTab === "starred") {
-            this.store.starred.setAsDiscussThread();
+        if (this.store.discuss.activeTab === "bookmarkBox") {
+            this.store.bookmarkBox.setAsDiscussThread();
         }
-        if (!["inbox", "starred"].includes(this.store.discuss.activeTab)) {
+        if (!["inbox", "bookmarkBox"].includes(this.store.discuss.activeTab)) {
             this.store.discuss.thread = undefined;
         }
     }
