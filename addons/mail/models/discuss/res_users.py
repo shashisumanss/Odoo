@@ -13,7 +13,7 @@ class ResUsers(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         users = super().create(vals_list)
-        self.env["discuss.channel"].search([("group_ids", "in", users.all_group_ids.ids)])._subscribe_users_automatically()
+        users._auto_subscribe_channels()
         return users
 
     def write(self, vals):
@@ -24,13 +24,24 @@ class ResUsers(models.Model):
             # form: {'group_ids': [(3, 10), (3, 3), (4, 10), (4, 3)]} or {'group_ids': [(6, 0, [ids]}
             user_group_ids = [command[1] for command in vals["group_ids"] if command[0] == 4]
             user_group_ids += [id for command in vals["group_ids"] if command[0] == 6 for id in command[2]]
-            user_group_ids = self.env['res.groups'].browse(user_group_ids).all_implied_ids._ids
-            self.env["discuss.channel"].search([("group_ids", "in", user_group_ids)])._subscribe_users_automatically()
+            user_group_ids = self.env['res.groups'].browse(user_group_ids).all_implied_ids.ids
+            self._auto_subscribe_channels(user_group_ids)
+        if vals.get("company_ids"):
+            self._auto_subscribe_channels()
         return res
 
     def unlink(self):
         self._unsubscribe_from_non_public_channels()
         return super().unlink()
+
+    def _auto_subscribe_channels(self, group_ids=None):
+        user_group_ids = group_ids or self.all_group_ids.ids
+        self.env["discuss.channel"].search([
+            ("auto_join", "=", True),
+            ("group_public_id", "in", [False] + user_group_ids),
+            ("group_ids", "in", [False] + user_group_ids),
+            ("company_ids", "in", [False] + self.company_ids.ids),
+        ])._subscribe_users_automatically()
 
     def _unsubscribe_from_non_public_channels(self):
         """This method un-subscribes users from group restricted channels. Main purpose
