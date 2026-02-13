@@ -166,6 +166,25 @@ class TestUBLRO(TestUBLCommon):
             'street': 'Strada Global EDI Test',
         })
 
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+        cls.env['res.partner.bank'].create({
+            'acc_type': 'iban',
+            'partner_id': cls.company_data['company'].partner_id.id,
+            'acc_number': 'RO98RNCB1234567890123456',
+            'bank_id': cls.bank.id,
+        })
+
+=======
+        cls.env['res.partner.bank'].create({
+            'acc_type': 'iban',
+            'partner_id': cls.company_data['company'].partner_id.id,
+            'acc_number': 'RO98RNCB1234567890123456',
+            'bank_id': cls.bank.id,
+            'allow_out_payment': True,
+        })
+
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
         cls.partner_a = cls.env['res.partner'].create({
             'country_id': cls.env.ref('base.ro').id,
             'state_id': cls.env.ref('base.RO_B').id,
@@ -175,7 +194,13 @@ class TestUBLRO(TestUBLCommon):
             'vat': 'RO1234567897',
             'phone': '+40 123 456 780',
             'street': "Rolling Roast, 88",
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [(0, 0, {'account_number': 'RO98RNCB1234567890123456'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [(0, 0, {'acc_number': 'RO98RNCB1234567890123456'})],
+=======
+            'bank_ids': [(0, 0, {'acc_number': 'RO98RNCB1234567890123456', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'ref': 'ref_partner_a',
             'invoice_edi_format': 'ciusro',
         })

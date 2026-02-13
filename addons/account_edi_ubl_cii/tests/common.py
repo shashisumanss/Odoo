@@ -28,11 +28,17 @@ class TestUblCiiCommon(AccountTestInvoicingCommon):
             'city': "Ramillies",
             'vat': 'BE0477472701',
             'company_registry': '0477472701',
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'invoice_sending_method': 'manual',
             'property_account_receivable_id': cls.company_data['default_account_receivable'].id,
             'property_account_payable_id': cls.company_data['default_account_payable'].id,
             'company_id': cls.company_data['company'].id,
             'bank_ids': [Command.create({'account_number': 'BE90735788866632'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'BE90735788866632'})],
+=======
+            'bank_ids': [Command.create({'acc_number': 'BE90735788866632', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'country_id': cls.env.ref('base.be').id,
             **kwargs,
         })
@@ -68,7 +74,13 @@ class TestUblCiiCommon(AccountTestInvoicingCommon):
             'property_account_payable_id': cls.company_data['default_account_payable'].id,
             'company_id': cls.company_data['company'].id,
             'country_id': cls.env.ref('base.au').id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': '93999574162167'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': '93999574162167'})],
+=======
+            'bank_ids': [Command.create({'acc_number': '93999574162167', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             **kwargs,
         })
 
@@ -149,7 +161,13 @@ class TestUblCiiBECommon(TestUblCiiCommon):
             'vat': 'BE0202239951',
             'company_registry': '0202239951',
             'country_id': cls.env.ref('base.be').id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': 'BE15001559627230'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'BE15001559627230'})],
+=======
+            'bank_ids': [Command.create({'acc_number': 'BE15001559627230', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
         })
         return company
 

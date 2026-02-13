@@ -297,7 +297,14 @@ class TestL10nPlEdi(AccountTestInvoicingCommon):
         bank_acc = self.env['res.partner.bank'].create({
             'account_number': '12 3456 7890 0000 0000 1234 5678',
             'partner_id': self.partner_pl.id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_name': "Test Bank PL",
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_id': self.env['res.bank'].create({'name': 'Test Bank PL'}).id
+=======
+            'bank_id': self.env['res.bank'].create({'name': 'Test Bank PL'}).id,
+            'allow_out_payment': True,
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
         })
 
         invoice = self.env['account.move'].create({

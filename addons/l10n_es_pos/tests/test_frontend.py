@@ -105,7 +105,13 @@ class TestUi(TestPointOfSaleHttpCommon):
             'email': "email@gmail.com",
         })
         self._get_main_company().partner_id.write({
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': 'FOO42'})]
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'FOO42'})]
+=======
+            'bank_ids': [Command.create({'acc_number': 'FOO42', 'allow_out_payment': True})]
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
         })
         self.main_pos_config.open_ui()
         self.pos_order_pos0 = self.env['pos.order'].create({

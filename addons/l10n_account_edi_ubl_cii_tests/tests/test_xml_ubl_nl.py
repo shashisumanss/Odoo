@@ -23,7 +23,13 @@ class TestUBLNL(TestUBLCommon):
             'phone': '+31 180 6 225789',
             'email': 'info@outlook.nl',
             'country_id': cls.env.ref('base.nl').id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [(0, 0, {'account_number': 'NL000099998B57'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [(0, 0, {'acc_number': 'NL000099998B57'})],
+=======
+            'bank_ids': [(0, 0, {'acc_number': 'NL000099998B57', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'peppol_eas': '0106',
             'peppol_endpoint': '77777677',
             'ref': 'ref_partner_1',
@@ -37,7 +43,13 @@ class TestUBLNL(TestUBLCommon):
             'city': "Rotterdam",
             'vat': 'NL41452B11',
             'country_id': cls.env.ref('base.nl').id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [(0, 0, {'account_number': 'NL93999574162167'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [(0, 0, {'acc_number': 'NL93999574162167'})],
+=======
+            'bank_ids': [(0, 0, {'acc_number': 'NL93999574162167', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'peppol_eas': '9944',
             'peppol_endpoint': 'NL41452B11',
             'company_registry': '123456789',

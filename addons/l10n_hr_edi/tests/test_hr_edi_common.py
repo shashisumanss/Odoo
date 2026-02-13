@@ -37,7 +37,13 @@ class TestL10nHrEdiCommon(AccountTestInvoicingCommon):
             'vat': 'HR68139364755',
             'l10n_hr_personal_oib': '68139364755',
             'country_id': self.env.ref('base.hr').id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': 'HR10000000000000'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'HR10000000000000'})],
+=======
+            'bank_ids': [Command.create({'acc_number': 'HR10000000000000', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'email': 'test1@test.test',
             'invoice_sending_method': 'mojeracun',
         })
@@ -50,7 +56,13 @@ class TestL10nHrEdiCommon(AccountTestInvoicingCommon):
             'vat': 'HR08971065561',
             'l10n_hr_personal_oib': '08971065561',
             'country_id': self.env.ref('base.hr').id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': 'HR20000000000000'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'HR20000000000000'})],
+=======
+            'bank_ids': [Command.create({'acc_number': 'HR20000000000000', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'email': 'test3@test.test',
             'invoice_sending_method': 'mojeracun',
         })
@@ -63,7 +75,13 @@ class TestL10nHrEdiCommon(AccountTestInvoicingCommon):
             'vat': 'BE0477472701',
             'l10n_hr_personal_oib': '00000000000',
             'country_id': self.env.ref('base.hr').id,
+<<<<<<< 0dbd9acf9ad822ba34f3a442d167e840a8a342d1
             'bank_ids': [Command.create({'account_number': 'HR30000000000000'})],
+||||||| 2da791df55762ae4dc1c06d2a43fad25b09dc11b
+            'bank_ids': [Command.create({'acc_number': 'HR30000000000000'})],
+=======
+            'bank_ids': [Command.create({'acc_number': 'HR30000000000000', 'allow_out_payment': True})],
+>>>>>>> 8dc1e8b77a36e70ea2649319b8c427d985f5019e
             'email': 'test-mer-mirror@test.test',
             'invoice_sending_method': 'mojeracun',
         })
