@@ -193,7 +193,7 @@ class ProductProduct(models.Model):
             price=price,
             price_currency=website.currency_id.name,
         )
-        seller = SchemaBuilder.create_id_reference("Organization", f"{base_url}/#organization")
+        seller = SchemaBuilder.create_id_reference("OnlineStore", f"{base_url}/#onlinestore")
 
         if seller:
             offer.add_nested(seller=seller)
@@ -208,14 +208,6 @@ class ProductProduct(models.Model):
 
         if self.website_meta_description or self.description_sale:
             product.set(description=self.website_meta_description or self.description_sale)
-
-        if website.is_view_active("website_sale.product_comment") and self.rating_count:
-            rating = SchemaBuilder(
-                "AggregateRating",
-                rating_value=self.sudo().rating_avg,
-                review_count=self.rating_count,
-            )
-            product.add_nested(aggregate_rating=rating)
 
         return product
 

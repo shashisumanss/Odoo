@@ -2415,51 +2415,54 @@ class Website(models.CachedModel):
     @api.model
     def organization_structured_data(self, company, with_id=False):
         """
-        Generate structured data for the organization's information.
+        Generate structured data for the organization.
 
         Args:
-            company (res.company): The company for which to generate structured data.
-                If None, uses the website's company.
+            company (res.company): The company for which to generate structured data
+            with_id (bool): Whether to include @id reference
+
         Returns:
-            SchemaBuilder: The structured data schema builder for the organization.
+            SchemaBuilder: The structured data schema builder for the organization
+        """
+        return self.base_company_structured_data(company, "Organization", with_id)
+
+    @api.model
+    def base_company_structured_data(self, company, schema_type, with_id=False):
+        """
+        Generate base structured data for company/organization.
+
+        Args:
+            company (res.company): The company for which to generate structured data
+            schema_type (str): Schema.org type (e.g., "Organization", "LocalBusiness")
+            with_id (bool): Whether to include @id reference
+
+        Returns:
+            SchemaBuilder or False: The structured data schema builder, or False if no company
         """
         if not company:
             return False
-        company_name = company.name
         base_url = company.website_id.get_base_url()
+        org = SchemaBuilder(schema_type, name=company.name, url=base_url)
 
-        org = SchemaBuilder(
-            "Organization",
-            name=company_name,
-            url=base_url,
-        )
         if with_id:
-            org.set(id=f"{base_url}/#organization")
+            org.set(id=f"{base_url}/#{schema_type.lower()}")
 
         same_as = list(filter(None, [
-            self.social_facebook,
-            self.social_linkedin,
-            self.social_twitter,
-            self.social_instagram,
-            self.social_tiktok,
-            self.social_youtube,
-            self.social_github,
-            self.social_discord,
+            company.social_facebook,
+            company.social_linkedin,
+            company.social_twitter,
+            company.social_instagram,
+            company.social_tiktok,
+            company.social_youtube,
+            company.social_github,
+            company.social_discord,
         ]))
 
         if same_as:
             org.set(same_as=same_as)
 
         logo_url = f"{base_url}/logo.png?company={company.id}"
-        logo = SchemaBuilder("ImageObject", url=logo_url)
-        org.add_nested(logo=logo)
-
-        # contact_point = self.contact_structured_data(company)
-        # if contact_point:
-        #     org.add_nested(contact_point=contact_point)
-        # address = self.postal_address_structured_data(company)
-        # if address:
-        #     org.add_nested(address=address)
+        org.add_nested(logo=SchemaBuilder("ImageObject", url=logo_url))
 
         return org
 
@@ -2469,20 +2472,17 @@ class Website(models.CachedModel):
         Generate structured data for the contact point of a company.
 
         Args:
-            company (res.company): The company for which to generate contact point structured data.
+            company (res.company): The company for which to generate contact point structured data
+
         Returns:
-            SchemaBuilder: The structured data schema builder for the contact point.
+            SchemaBuilder or None: The structured data schema builder for the contact point
         """
         if not company:
-            return False
+            return None
         telephone = (company.phone or '').strip() or None
         email = (company.email or '').strip() or None
         if telephone or email:
-            return SchemaBuilder(
-                "ContactPoint",
-                telephone=telephone,
-                email=email,
-            )
+            return SchemaBuilder("ContactPoint", telephone=telephone, email=email)
         return None
 
     @api.model
@@ -2491,12 +2491,14 @@ class Website(models.CachedModel):
         Generate structured data for the postal address of a company.
 
         Args:
-            company (res.company): The company for which to generate postal address structured data.
+            company (res.company): The company for which to generate postal address structured data
+
         Returns:
-            SchemaBuilder: The structured data schema builder for the postal address.
+            SchemaBuilder or None: The structured data schema builder for the postal address
         """
         if not company:
-            return False
+            return None
+
         street = (company.street or '').strip() or None
         street2 = (company.street2 or '').strip() or None
         city = (company.city or '').strip() or None
@@ -2504,7 +2506,7 @@ class Website(models.CachedModel):
         state = company.state_id.code if company.state_id else None
         country = company.country_id.code if company.country_id else None
 
-        if street or street2 or city or zip_code or state or country:
+        if any([street, street2, city, zip_code, state, country]):
             return SchemaBuilder(
                 "PostalAddress",
                 street_address=" ".join(filter(None, [street, street2])),
