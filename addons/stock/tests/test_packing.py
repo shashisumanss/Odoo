@@ -2034,6 +2034,50 @@ class TestPackagePropagation(TestPackingCommon):
         self.assertFalse((pallet | container).package_dest_id)
         self.assertFalse((pallet | container).picking_ids)
 
+    def test_package_shipping_weight(self):
+        """
+        Create a 10 kg package containing:
+         - five products weighing 2 kg each
+         - a 5 kg box containing three product weighing 2 kg each.
+        Check that the package total shipping weight is 31 kg.
+        """
+        self.productA.weight = 2
+        sbox_type, box_type = self.env['stock.package.type'].create([{
+            'name': name,
+            'base_weight': weight,
+        } for (name, weight) in [('Small box"', 5), ('Box', 10)]])
+        sbox, box = self.env['stock.package'].create([{
+            'package_type_id': pack_type.id,
+        } for pack_type in [sbox_type, box_type]])
+
+        self.assertEqual(box.weight, 10)
+        self.assertEqual(sbox.weight, 5)
+        self.env['stock.quant']._update_available_quantity(self.productA, self.stock_location, 5, package_id=box)
+        self.env['stock.quant']._update_available_quantity(self.productA, self.stock_location, 3, package_id=sbox)
+        self.assertEqual(box.weight, 20)
+        self.assertEqual(sbox.weight, 11)
+
+        sbox.parent_package_id = box
+        self.assertEqual(box.weight, 31)
+
+        delivery = self.env['stock.picking'].create({
+            'picking_type_id': self.warehouse.out_type_id.id,
+            'location_id': self.stock_location.id,
+            'location_dest_id': self.customer_location.id,
+            'move_ids': [
+                Command.create({
+                    'location_id': self.stock_location.id,
+                    'location_dest_id': self.customer_location.id,
+                    'product_id': self.productA.id,
+                    'product_uom_qty': 8,
+                }),
+            ],
+        })
+        delivery.action_confirm()
+
+        self.assertEqual(delivery.move_line_ids.package_id, box | sbox)
+        self.assertEqual(delivery.shipping_weight, 31)
+
     def test_package_removal(self):
         """ Checks that the button 'Remove' in the package view in pickings behaves as expected:
             - Only removes related move/move lines from the picking if it was only added through an entire pack
